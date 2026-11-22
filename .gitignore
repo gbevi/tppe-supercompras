@@ -1,0 +1,9 @@
+# bibliotecas (baixar conforme libs/LEIAME.txt)
+libs/*.jar
+# saída de compilação
+out/
+# IDEs e SO
+.idea/
+*.iml
+.vscode/
+.DS_Store
