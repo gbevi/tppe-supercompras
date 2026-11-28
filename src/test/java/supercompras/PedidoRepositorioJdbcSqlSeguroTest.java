@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,23 @@ import org.junit.Before;
 import org.junit.Test;
 
 public class PedidoRepositorioJdbcSqlSeguroTest {
+
+    private static final List<String> IDENTIFICADORES_INVALIDOS = Arrays.asList(
+            null,
+            "",
+            "  ",
+            "ab",
+            "a234567890123456789012345678901",
+            "ANA",
+            "ana maria",
+            "ana\nbruno",
+            "jose'",
+            "josé",
+            "_ana",
+            ".ana",
+            "ana/bruno",
+            "' OR '1'='1",
+            "ana; DROP TABLE pedido;--");
 
     private Connection conexao;
     private PedidoRepositorioJdbc repositorio;
@@ -56,6 +74,41 @@ public class PedidoRepositorioJdbcSqlSeguroTest {
         repositorio.salvar(PedidoJdbcFixture.pedido("P-2", "bruno"));
 
         assertEquals(List.of(), repositorio.buscarPorComprador("' OR '1'='1"));
+    }
+
+    @Test
+    public void compradorIdForaDoFormatoDevolveListaVazia() {
+        repositorio.salvar(PedidoJdbcFixture.pedido("P-1", "ana"));
+
+        for (String invalido : IDENTIFICADORES_INVALIDOS) {
+            assertEquals(List.of(), repositorio.buscarPorComprador(invalido));
+        }
+    }
+
+    @Test
+    public void buscaComIdInvalidoNaoAlteraOBanco() throws SQLException {
+        repositorio.salvar(PedidoJdbcFixture.pedido("P-1", "ana"));
+        int pedidosAntes = PedidoJdbcFixture.contarLinhas(conexao, "pedido");
+        int itensAntes = PedidoJdbcFixture.contarLinhas(conexao, "pedido_item");
+
+        for (String invalido : IDENTIFICADORES_INVALIDOS) {
+            repositorio.buscarPorComprador(invalido);
+        }
+
+        assertEquals(pedidosAntes, PedidoJdbcFixture.contarLinhas(conexao, "pedido"));
+        assertEquals(itensAntes, PedidoJdbcFixture.contarLinhas(conexao, "pedido_item"));
+    }
+
+    @Test
+    public void compradorIdNosLimitesDoFormatoContinuaSendoAceito() {
+        String trintaCaracteres = "a23456789012345678901234567890";
+        repositorio.salvar(PedidoJdbcFixture.pedido("P-1", "ana"));
+        repositorio.salvar(PedidoJdbcFixture.pedido("P-2", "9a.b-c_d"));
+        repositorio.salvar(PedidoJdbcFixture.pedido("P-3", trintaCaracteres));
+
+        assertEquals(1, repositorio.buscarPorComprador("ana").size());
+        assertEquals(1, repositorio.buscarPorComprador("9a.b-c_d").size());
+        assertEquals(1, repositorio.buscarPorComprador(trintaCaracteres).size());
     }
 
     @Test
