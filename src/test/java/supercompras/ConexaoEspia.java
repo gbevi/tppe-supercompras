@@ -6,6 +6,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +24,8 @@ final class ConexaoEspia implements InvocationHandler {
     private int rollbacks;
     private boolean conexaoFechada;
     private final List<Boolean> autoCommitDefinido = new ArrayList<>();
+    private int executeUpdates;
+    private int ordemDaFalhaInjetada;
 
     private ConexaoEspia(Connection real) {
         this.real = real;
@@ -38,6 +41,14 @@ final class ConexaoEspia implements InvocationHandler {
 
     Connection conexao() {
         return proxy;
+    }
+
+    void falharNoExecuteUpdate(int ordem) {
+        this.ordemDaFalhaInjetada = ordem;
+    }
+
+    int executeUpdates() {
+        return executeUpdates;
     }
 
     int statementsAbertos() {
@@ -104,6 +115,12 @@ final class ConexaoEspia implements InvocationHandler {
                 (instancia, metodo, argumentos) -> {
                     if ("close".equals(metodo.getName())) {
                         statementsFechados++;
+                    }
+                    if ("executeUpdate".equals(metodo.getName())) {
+                        executeUpdates++;
+                        if (executeUpdates == ordemDaFalhaInjetada) {
+                            throw new SQLException("falha injetada pela espia", "08006");
+                        }
                     }
                     Object resultado = invocar(alvo, metodo, argumentos);
                     if (resultado instanceof ResultSet resultSet) {
