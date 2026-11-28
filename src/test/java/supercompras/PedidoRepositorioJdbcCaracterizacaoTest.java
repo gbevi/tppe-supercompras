@@ -2,7 +2,6 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -35,20 +34,6 @@ public class PedidoRepositorioJdbcCaracterizacaoTest {
 
         assertEquals(1, PedidoJdbcFixture.contarLinhas(conexao, "pedido"));
         assertEquals(1, PedidoJdbcFixture.contarLinhas(conexao, "pedido_item"));
-    }
-
-    @Test
-    public void recursosJdbcNuncaSaoFechados() {
-        ConexaoEspia espia = ConexaoEspia.espiar(conexao);
-        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(espia.conexao());
-
-        repositorio.salvar(PedidoJdbcFixture.pedido("P-1", "ana"));
-        repositorio.buscarPorComprador("ana");
-
-        assertTrue(espia.statementsAbertos() > 0);
-        assertEquals(0, espia.statementsFechados());
-        assertTrue(espia.resultSetsAbertos() > 0);
-        assertEquals(0, espia.resultSetsFechados());
     }
 
     @Test

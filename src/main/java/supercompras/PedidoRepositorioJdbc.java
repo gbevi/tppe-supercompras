@@ -57,11 +57,13 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     public List<Pedido> buscarPorComprador(String compradorId) {
         List<Pedido> pedidos = new ArrayList<>();
         try {
-            PreparedStatement comando = conexao.prepareStatement(SELECIONAR_PEDIDOS_DO_COMPRADOR);
-            comando.setString(1, compradorId);
-            ResultSet linhas = comando.executeQuery();
-            while (linhas.next()) {
-                pedidos.add(mapearPedido(linhas));
+            try (PreparedStatement comando = conexao.prepareStatement(SELECIONAR_PEDIDOS_DO_COMPRADOR)) {
+                comando.setString(1, compradorId);
+                try (ResultSet linhas = comando.executeQuery()) {
+                    while (linhas.next()) {
+                        pedidos.add(mapearPedido(linhas));
+                    }
+                }
             }
             for (Pedido pedido : pedidos) {
                 carregarItens(pedido);
@@ -73,31 +75,34 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
     private void criarEsquema() throws SQLException {
-        Statement statement = conexao.createStatement();
-        statement.execute(DDL_PEDIDO);
-        statement.execute(DDL_PEDIDO_ITEM);
+        try (Statement statement = conexao.createStatement()) {
+            statement.execute(DDL_PEDIDO);
+            statement.execute(DDL_PEDIDO_ITEM);
+        }
     }
 
     private void inserirPedido(Pedido pedido) throws SQLException {
-        PreparedStatement comando = conexao.prepareStatement(INSERIR_PEDIDO);
-        comando.setString(1, pedido.getId());
-        comando.setString(2, pedido.getCompradorId());
-        comando.setString(3, pedido.getMercado());
-        comando.setString(4, pedido.getProtocolo());
-        comando.setBigDecimal(5, pedido.getSubtotal());
-        comando.setBigDecimal(6, pedido.getFrete());
-        comando.setBigDecimal(7, pedido.getTotal());
-        comando.executeUpdate();
+        try (PreparedStatement comando = conexao.prepareStatement(INSERIR_PEDIDO)) {
+            comando.setString(1, pedido.getId());
+            comando.setString(2, pedido.getCompradorId());
+            comando.setString(3, pedido.getMercado());
+            comando.setString(4, pedido.getProtocolo());
+            comando.setBigDecimal(5, pedido.getSubtotal());
+            comando.setBigDecimal(6, pedido.getFrete());
+            comando.setBigDecimal(7, pedido.getTotal());
+            comando.executeUpdate();
+        }
     }
 
     private void inserirItens(Pedido pedido) throws SQLException {
-        PreparedStatement comando = conexao.prepareStatement(INSERIR_PEDIDO_ITEM);
-        for (Map.Entry<String, Integer> item : pedido.getItens().entrySet()) {
-            comando.setString(1, pedido.getId());
-            comando.setString(2, item.getKey());
-            comando.setInt(3, item.getValue());
-            comando.setBigDecimal(4, pedido.getValoresPorSku().get(item.getKey()));
-            comando.executeUpdate();
+        try (PreparedStatement comando = conexao.prepareStatement(INSERIR_PEDIDO_ITEM)) {
+            for (Map.Entry<String, Integer> item : pedido.getItens().entrySet()) {
+                comando.setString(1, pedido.getId());
+                comando.setString(2, item.getKey());
+                comando.setInt(3, item.getValue());
+                comando.setBigDecimal(4, pedido.getValoresPorSku().get(item.getKey()));
+                comando.executeUpdate();
+            }
         }
     }
 
@@ -114,12 +119,14 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
     private void carregarItens(Pedido pedido) throws SQLException {
-        PreparedStatement comando = conexao.prepareStatement(SELECIONAR_ITENS_DO_PEDIDO);
-        comando.setString(1, pedido.getId());
-        ResultSet linhas = comando.executeQuery();
-        while (linhas.next()) {
-            pedido.getItens().put(linhas.getString("sku"), linhas.getInt("quantidade"));
-            pedido.getValoresPorSku().put(linhas.getString("sku"), linhas.getBigDecimal("valor"));
+        try (PreparedStatement comando = conexao.prepareStatement(SELECIONAR_ITENS_DO_PEDIDO)) {
+            comando.setString(1, pedido.getId());
+            try (ResultSet linhas = comando.executeQuery()) {
+                while (linhas.next()) {
+                    pedido.getItens().put(linhas.getString("sku"), linhas.getInt("quantidade"));
+                    pedido.getValoresPorSku().put(linhas.getString("sku"), linhas.getBigDecimal("valor"));
+                }
+            }
         }
     }
 }
