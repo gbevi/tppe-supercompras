@@ -84,13 +84,13 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             inserirPedido(pedido);
             inserirItens(pedido);
             conexao.commit();
-        } catch (SQLException falha) {
+        } catch (SQLException | RuntimeException falha) {
             desfazer(falha);
             throw falha;
         }
     }
 
-    private void desfazer(SQLException falha) {
+    private void desfazer(Throwable falha) {
         try {
             conexao.rollback();
         } catch (SQLException erroAoDesfazer) {
