@@ -1,6 +1,7 @@
 package supercompras;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -20,16 +21,18 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             + "quantidade INT, valor DECIMAL(19,2))";
 
     private static final String INSERIR_PEDIDO =
-            "INSERT INTO pedido VALUES ('%s', '%s', '%s', '%s', %s, %s, %s)";
+            "INSERT INTO pedido (id, comprador_id, mercado, protocolo, subtotal, frete, total) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?)";
 
     private static final String INSERIR_PEDIDO_ITEM =
-            "INSERT INTO pedido_item VALUES ('%s', '%s', %s, %s)";
+            "INSERT INTO pedido_item (pedido_id, sku, quantidade, valor) VALUES (?, ?, ?, ?)";
 
     private static final String SELECIONAR_PEDIDOS_DO_COMPRADOR =
-            "SELECT * FROM pedido WHERE comprador_id = '%s'";
+            "SELECT id, comprador_id, mercado, protocolo, subtotal, frete, total "
+            + "FROM pedido WHERE comprador_id = ?";
 
     private static final String SELECIONAR_ITENS_DO_PEDIDO =
-            "SELECT * FROM pedido_item WHERE pedido_id = '%s'";
+            "SELECT sku, quantidade, valor FROM pedido_item WHERE pedido_id = ?";
 
     private final Connection conexao;
 
@@ -44,9 +47,8 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
 
     public void salvar(Pedido pedido) {
         try {
-            Statement statement = conexao.createStatement();
-            inserirPedido(statement, pedido);
-            inserirItens(statement, pedido);
+            inserirPedido(pedido);
+            inserirItens(pedido);
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -55,13 +57,14 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     public List<Pedido> buscarPorComprador(String compradorId) {
         List<Pedido> pedidos = new ArrayList<>();
         try {
-            Statement statement = conexao.createStatement();
-            ResultSet linhas = statement.executeQuery(
-                    String.format(SELECIONAR_PEDIDOS_DO_COMPRADOR, compradorId));
+            PreparedStatement comando = conexao.prepareStatement(SELECIONAR_PEDIDOS_DO_COMPRADOR);
+            comando.setString(1, compradorId);
+            ResultSet linhas = comando.executeQuery();
             while (linhas.next()) {
-                Pedido pedido = mapearPedido(linhas);
+                pedidos.add(mapearPedido(linhas));
+            }
+            for (Pedido pedido : pedidos) {
                 carregarItens(pedido);
-                pedidos.add(pedido);
             }
         } catch (SQLException e) {
             e.printStackTrace();
@@ -75,24 +78,26 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
         statement.execute(DDL_PEDIDO_ITEM);
     }
 
-    private void inserirPedido(Statement statement, Pedido pedido) throws SQLException {
-        statement.executeUpdate(String.format(INSERIR_PEDIDO,
-                pedido.getId(),
-                pedido.getCompradorId(),
-                pedido.getMercado(),
-                pedido.getProtocolo(),
-                pedido.getSubtotal(),
-                pedido.getFrete(),
-                pedido.getTotal()));
+    private void inserirPedido(Pedido pedido) throws SQLException {
+        PreparedStatement comando = conexao.prepareStatement(INSERIR_PEDIDO);
+        comando.setString(1, pedido.getId());
+        comando.setString(2, pedido.getCompradorId());
+        comando.setString(3, pedido.getMercado());
+        comando.setString(4, pedido.getProtocolo());
+        comando.setBigDecimal(5, pedido.getSubtotal());
+        comando.setBigDecimal(6, pedido.getFrete());
+        comando.setBigDecimal(7, pedido.getTotal());
+        comando.executeUpdate();
     }
 
-    private void inserirItens(Statement statement, Pedido pedido) throws SQLException {
+    private void inserirItens(Pedido pedido) throws SQLException {
+        PreparedStatement comando = conexao.prepareStatement(INSERIR_PEDIDO_ITEM);
         for (Map.Entry<String, Integer> item : pedido.getItens().entrySet()) {
-            statement.executeUpdate(String.format(INSERIR_PEDIDO_ITEM,
-                    pedido.getId(),
-                    item.getKey(),
-                    item.getValue(),
-                    pedido.getValoresPorSku().get(item.getKey())));
+            comando.setString(1, pedido.getId());
+            comando.setString(2, item.getKey());
+            comando.setInt(3, item.getValue());
+            comando.setBigDecimal(4, pedido.getValoresPorSku().get(item.getKey()));
+            comando.executeUpdate();
         }
     }
 
@@ -109,9 +114,9 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
     private void carregarItens(Pedido pedido) throws SQLException {
-        Statement statement = conexao.createStatement();
-        ResultSet linhas = statement.executeQuery(
-                String.format(SELECIONAR_ITENS_DO_PEDIDO, pedido.getId()));
+        PreparedStatement comando = conexao.prepareStatement(SELECIONAR_ITENS_DO_PEDIDO);
+        comando.setString(1, pedido.getId());
+        ResultSet linhas = comando.executeQuery();
         while (linhas.next()) {
             pedido.getItens().put(linhas.getString("sku"), linhas.getInt("quantidade"));
             pedido.getValoresPorSku().put(linhas.getString("sku"), linhas.getBigDecimal("valor"));
