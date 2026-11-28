@@ -8,6 +8,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class PedidoRepositorioJdbc implements PedidoRepositorio {
 
@@ -34,23 +35,54 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     private static final String SELECIONAR_ITENS_DO_PEDIDO =
             "SELECT sku, quantidade, valor FROM pedido_item WHERE pedido_id = ?";
 
+    private static final String FALHA_AO_CRIAR_ESQUEMA = "falha ao criar o esquema de pedidos";
+
+    private static final String FALHA_AO_GRAVAR_PEDIDO = "falha ao gravar o pedido";
+
+    private static final String FALHA_AO_BUSCAR_PEDIDOS = "falha ao buscar os pedidos do comprador";
+
     private final Connection conexao;
 
     public PedidoRepositorioJdbc(Connection conexao) {
-        this.conexao = conexao;
+        this.conexao = Objects.requireNonNull(conexao, "conexao");
         try {
             criarEsquema();
-        } catch (SQLException e) {
-            e.printStackTrace();
+        } catch (SQLException falha) {
+            throw new PersistenciaException(FALHA_AO_CRIAR_ESQUEMA, falha);
         }
     }
 
     public void salvar(Pedido pedido) {
+        Objects.requireNonNull(pedido, "pedido");
+        try {
+            boolean autoCommitOriginal = conexao.getAutoCommit();
+            conexao.setAutoCommit(false);
+            try {
+                gravarEmTransacao(pedido);
+            } finally {
+                conexao.setAutoCommit(autoCommitOriginal);
+            }
+        } catch (SQLException falha) {
+            throw new PersistenciaException(FALHA_AO_GRAVAR_PEDIDO, falha);
+        }
+    }
+
+    private void gravarEmTransacao(Pedido pedido) throws SQLException {
         try {
             inserirPedido(pedido);
             inserirItens(pedido);
-        } catch (SQLException e) {
-            e.printStackTrace();
+            conexao.commit();
+        } catch (SQLException falha) {
+            desfazer(falha);
+            throw falha;
+        }
+    }
+
+    private void desfazer(SQLException falha) {
+        try {
+            conexao.rollback();
+        } catch (SQLException erroAoDesfazer) {
+            falha.addSuppressed(erroAoDesfazer);
         }
     }
 
@@ -68,8 +100,8 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             for (Pedido pedido : pedidos) {
                 carregarItens(pedido);
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
+        } catch (SQLException falha) {
+            throw new PersistenciaException(FALHA_AO_BUSCAR_PEDIDOS, falha);
         }
         return pedidos;
     }
