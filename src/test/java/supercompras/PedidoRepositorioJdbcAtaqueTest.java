@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -194,6 +195,61 @@ public class PedidoRepositorioJdbcAtaqueTest {
         List<Pedido> pedidos = repositorio.buscarPorComprador("ana");
 
         assertThrows(UnsupportedOperationException.class, () -> pedidos.add(new Pedido()));
+    }
+
+    @Test
+    public void itensDoPedidoLidoDoBancoNaoPodemSerAlterados() {
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+        repositorio.salvar(PedidoJdbcFixture.pedido("P-1", "ana"));
+
+        Pedido lido = repositorio.buscarPorComprador("ana").get(0);
+
+        assertThrows(UnsupportedOperationException.class, () -> lido.getItens().put("XXX-9999", 1));
+        assertThrows(UnsupportedOperationException.class,
+                () -> lido.getValoresPorSku().put("XXX-9999", BigDecimal.ONE));
+        assertThrows(UnsupportedOperationException.class, () -> lido.getItens().clear());
+    }
+
+    @Test
+    public void pedidoSemItensDevolveMapasImutaveis() throws SQLException {
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+        Pedido semItens = PedidoJdbcFixture.pedido("P-1", "ana", "Mercado Bom",
+                new LinkedHashMap<>(), new LinkedHashMap<>());
+        repositorio.salvar(semItens);
+
+        Pedido lido = repositorio.buscarPorComprador("ana").get(0);
+
+        assertTrue(lido.getItens().isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> lido.getItens().put("XXX-9999", 1));
+    }
+
+    @Test
+    public void itemGravadoComValorNuloNaoQuebraALeitura() throws SQLException {
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+        repositorio.salvar(PedidoJdbcFixture.pedido("P-1", "ana"));
+        try (Statement statement = conexao.createStatement()) {
+            statement.executeUpdate(
+                    "INSERT INTO pedido_item VALUES ('P-1', 'CAF-0042', 1, NULL)");
+        }
+
+        Pedido lido = repositorio.buscarPorComprador("ana").get(0);
+
+        assertEquals(2, lido.getItens().size());
+        assertTrue(lido.getValoresPorSku().containsKey("CAF-0042"));
+    }
+
+    @Test
+    public void mercadoHostilComNomeEProtocoloEnormesNaoDerrubaAGravacao() {
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+        String enorme = "M".repeat(5000);
+        Pedido pedido = PedidoJdbcFixture.pedido(enorme + "-ana", "ana", enorme);
+        pedido.setProtocolo(enorme);
+
+        repositorio.salvar(pedido);
+
+        Pedido lido = repositorio.buscarPorComprador("ana").get(0);
+        assertEquals(enorme, lido.getMercado());
+        assertEquals(enorme, lido.getProtocolo());
     }
 
     private List<LogRecord> capturarLogs() {
