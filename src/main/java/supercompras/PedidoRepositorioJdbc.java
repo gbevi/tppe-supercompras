@@ -116,7 +116,7 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
         } catch (SQLException falha) {
             throw new PersistenciaException(FALHA_AO_BUSCAR_PEDIDOS, falha);
         }
-        return pedidos;
+        return List.copyOf(pedidos);
     }
 
     private static boolean identificadorNoFormatoExigido(String compradorId) {
