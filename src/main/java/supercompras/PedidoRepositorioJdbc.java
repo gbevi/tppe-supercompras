@@ -9,61 +9,112 @@ import java.util.List;
 import java.util.Map;
 
 public class PedidoRepositorioJdbc implements PedidoRepositorio {
-    Connection c;
 
-    public PedidoRepositorioJdbc(Connection c) {
-        this.c = c;
+    private static final String DDL_PEDIDO =
+            "CREATE TABLE IF NOT EXISTS pedido (id VARCHAR(200) PRIMARY KEY, comprador_id VARCHAR(100), "
+            + "mercado VARCHAR(200), protocolo VARCHAR(200), subtotal DECIMAL(19,2), frete DECIMAL(19,2), "
+            + "total DECIMAL(19,2))";
+
+    private static final String DDL_PEDIDO_ITEM =
+            "CREATE TABLE IF NOT EXISTS pedido_item (pedido_id VARCHAR(200), sku VARCHAR(20), "
+            + "quantidade INT, valor DECIMAL(19,2))";
+
+    private static final String INSERIR_PEDIDO =
+            "INSERT INTO pedido VALUES ('%s', '%s', '%s', '%s', %s, %s, %s)";
+
+    private static final String INSERIR_PEDIDO_ITEM =
+            "INSERT INTO pedido_item VALUES ('%s', '%s', %s, %s)";
+
+    private static final String SELECIONAR_PEDIDOS_DO_COMPRADOR =
+            "SELECT * FROM pedido WHERE comprador_id = '%s'";
+
+    private static final String SELECIONAR_ITENS_DO_PEDIDO =
+            "SELECT * FROM pedido_item WHERE pedido_id = '%s'";
+
+    private final Connection conexao;
+
+    public PedidoRepositorioJdbc(Connection conexao) {
+        this.conexao = conexao;
         try {
-            Statement s = c.createStatement();
-            s.execute("CREATE TABLE IF NOT EXISTS pedido (id VARCHAR(200) PRIMARY KEY, comprador_id VARCHAR(100), "
-                    + "mercado VARCHAR(200), protocolo VARCHAR(200), subtotal DECIMAL(19,2), frete DECIMAL(19,2), total DECIMAL(19,2))");
-            s.execute("CREATE TABLE IF NOT EXISTS pedido_item (pedido_id VARCHAR(200), sku VARCHAR(20), "
-                    + "quantidade INT, valor DECIMAL(19,2))");
+            criarEsquema();
         } catch (SQLException e) {
             e.printStackTrace();
         }
     }
 
-    public void salvar(Pedido p) {
+    public void salvar(Pedido pedido) {
         try {
-            Statement s = c.createStatement();
-            s.executeUpdate("INSERT INTO pedido VALUES ('" + p.getId() + "', '" + p.getCompradorId() + "', '"
-                    + p.getMercado() + "', '" + p.getProtocolo() + "', " + p.getSubtotal() + ", " + p.getFrete()
-                    + ", " + p.getTotal() + ")");
-            for (Map.Entry<String, Integer> e : p.getItens().entrySet()) {
-                s.executeUpdate("INSERT INTO pedido_item VALUES ('" + p.getId() + "', '" + e.getKey() + "', "
-                        + e.getValue() + ", " + p.getValoresPorSku().get(e.getKey()) + ")");
-            }
+            Statement statement = conexao.createStatement();
+            inserirPedido(statement, pedido);
+            inserirItens(statement, pedido);
         } catch (SQLException e) {
             e.printStackTrace();
         }
     }
 
     public List<Pedido> buscarPorComprador(String compradorId) {
-        List<Pedido> r = new ArrayList<>();
+        List<Pedido> pedidos = new ArrayList<>();
         try {
-            Statement s = c.createStatement();
-            ResultSet rs = s.executeQuery("SELECT * FROM pedido WHERE comprador_id = '" + compradorId + "'");
-            while (rs.next()) {
-                Pedido p = new Pedido();
-                p.setId(rs.getString("id"));
-                p.setCompradorId(rs.getString("comprador_id"));
-                p.setMercado(rs.getString("mercado"));
-                p.setProtocolo(rs.getString("protocolo"));
-                p.setSubtotal(rs.getBigDecimal("subtotal"));
-                p.setFrete(rs.getBigDecimal("frete"));
-                p.setTotal(rs.getBigDecimal("total"));
-                Statement s2 = c.createStatement();
-                ResultSet ri = s2.executeQuery("SELECT * FROM pedido_item WHERE pedido_id = '" + p.getId() + "'");
-                while (ri.next()) {
-                    p.getItens().put(ri.getString("sku"), ri.getInt("quantidade"));
-                    p.getValoresPorSku().put(ri.getString("sku"), ri.getBigDecimal("valor"));
-                }
-                r.add(p);
+            Statement statement = conexao.createStatement();
+            ResultSet linhas = statement.executeQuery(
+                    String.format(SELECIONAR_PEDIDOS_DO_COMPRADOR, compradorId));
+            while (linhas.next()) {
+                Pedido pedido = mapearPedido(linhas);
+                carregarItens(pedido);
+                pedidos.add(pedido);
             }
         } catch (SQLException e) {
             e.printStackTrace();
         }
-        return r;
+        return pedidos;
+    }
+
+    private void criarEsquema() throws SQLException {
+        Statement statement = conexao.createStatement();
+        statement.execute(DDL_PEDIDO);
+        statement.execute(DDL_PEDIDO_ITEM);
+    }
+
+    private void inserirPedido(Statement statement, Pedido pedido) throws SQLException {
+        statement.executeUpdate(String.format(INSERIR_PEDIDO,
+                pedido.getId(),
+                pedido.getCompradorId(),
+                pedido.getMercado(),
+                pedido.getProtocolo(),
+                pedido.getSubtotal(),
+                pedido.getFrete(),
+                pedido.getTotal()));
+    }
+
+    private void inserirItens(Statement statement, Pedido pedido) throws SQLException {
+        for (Map.Entry<String, Integer> item : pedido.getItens().entrySet()) {
+            statement.executeUpdate(String.format(INSERIR_PEDIDO_ITEM,
+                    pedido.getId(),
+                    item.getKey(),
+                    item.getValue(),
+                    pedido.getValoresPorSku().get(item.getKey())));
+        }
+    }
+
+    private Pedido mapearPedido(ResultSet linha) throws SQLException {
+        Pedido pedido = new Pedido();
+        pedido.setId(linha.getString("id"));
+        pedido.setCompradorId(linha.getString("comprador_id"));
+        pedido.setMercado(linha.getString("mercado"));
+        pedido.setProtocolo(linha.getString("protocolo"));
+        pedido.setSubtotal(linha.getBigDecimal("subtotal"));
+        pedido.setFrete(linha.getBigDecimal("frete"));
+        pedido.setTotal(linha.getBigDecimal("total"));
+        return pedido;
+    }
+
+    private void carregarItens(Pedido pedido) throws SQLException {
+        Statement statement = conexao.createStatement();
+        ResultSet linhas = statement.executeQuery(
+                String.format(SELECIONAR_ITENS_DO_PEDIDO, pedido.getId()));
+        while (linhas.next()) {
+            pedido.getItens().put(linhas.getString("sku"), linhas.getInt("quantidade"));
+            pedido.getValoresPorSku().put(linhas.getString("sku"), linhas.getBigDecimal("valor"));
+        }
     }
 }
