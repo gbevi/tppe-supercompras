@@ -1,12 +1,16 @@
 package supercompras;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 public class PedidoRepositorioJdbc implements PedidoRepositorio {
 
@@ -20,79 +24,134 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             + "quantidade INT, valor DECIMAL(19,2))";
 
     private static final String INSERIR_PEDIDO =
-            "INSERT INTO pedido VALUES ('%s', '%s', '%s', '%s', %s, %s, %s)";
+            "INSERT INTO pedido (id, comprador_id, mercado, protocolo, subtotal, frete, total) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?)";
 
     private static final String INSERIR_PEDIDO_ITEM =
-            "INSERT INTO pedido_item VALUES ('%s', '%s', %s, %s)";
+            "INSERT INTO pedido_item (pedido_id, sku, quantidade, valor) VALUES (?, ?, ?, ?)";
 
     private static final String SELECIONAR_PEDIDOS_DO_COMPRADOR =
-            "SELECT * FROM pedido WHERE comprador_id = '%s'";
+            "SELECT id, comprador_id, mercado, protocolo, subtotal, frete, total "
+            + "FROM pedido WHERE comprador_id = ?";
 
     private static final String SELECIONAR_ITENS_DO_PEDIDO =
-            "SELECT * FROM pedido_item WHERE pedido_id = '%s'";
+            "SELECT sku, quantidade, valor FROM pedido_item WHERE pedido_id = ?";
+
+    private static final Logger LOGGER = Logger.getLogger(PedidoRepositorioJdbc.class.getName());
+
+    private static final Pattern COMPRADOR_ID = Pattern.compile("[a-z0-9][a-z0-9_.-]{2,29}");
+
+    private static final String BUSCA_REJEITADA =
+            "busca de pedidos rejeitada: identificador de comprador fora do formato exigido";
+
+    private static final String FALHA_AO_CRIAR_ESQUEMA = "falha ao criar o esquema de pedidos";
+
+    private static final String FALHA_AO_GRAVAR_PEDIDO = "falha ao gravar o pedido";
+
+    private static final String FALHA_AO_BUSCAR_PEDIDOS = "falha ao buscar os pedidos do comprador";
 
     private final Connection conexao;
 
     public PedidoRepositorioJdbc(Connection conexao) {
-        this.conexao = conexao;
+        this.conexao = Objects.requireNonNull(conexao, "conexao");
         try {
             criarEsquema();
-        } catch (SQLException e) {
-            e.printStackTrace();
+        } catch (SQLException falha) {
+            throw new PersistenciaException(FALHA_AO_CRIAR_ESQUEMA, falha);
         }
     }
 
     public void salvar(Pedido pedido) {
+        Objects.requireNonNull(pedido, "pedido");
         try {
-            Statement statement = conexao.createStatement();
-            inserirPedido(statement, pedido);
-            inserirItens(statement, pedido);
-        } catch (SQLException e) {
-            e.printStackTrace();
+            boolean autoCommitOriginal = conexao.getAutoCommit();
+            conexao.setAutoCommit(false);
+            try {
+                gravarEmTransacao(pedido);
+            } finally {
+                conexao.setAutoCommit(autoCommitOriginal);
+            }
+        } catch (SQLException falha) {
+            throw new PersistenciaException(FALHA_AO_GRAVAR_PEDIDO, falha);
+        }
+    }
+
+    private void gravarEmTransacao(Pedido pedido) throws SQLException {
+        try {
+            inserirPedido(pedido);
+            inserirItens(pedido);
+            conexao.commit();
+        } catch (SQLException falha) {
+            desfazer(falha);
+            throw falha;
+        }
+    }
+
+    private void desfazer(SQLException falha) {
+        try {
+            conexao.rollback();
+        } catch (SQLException erroAoDesfazer) {
+            falha.addSuppressed(erroAoDesfazer);
         }
     }
 
     public List<Pedido> buscarPorComprador(String compradorId) {
+        if (!identificadorNoFormatoExigido(compradorId)) {
+            LOGGER.warning(BUSCA_REJEITADA);
+            return List.of();
+        }
         List<Pedido> pedidos = new ArrayList<>();
         try {
-            Statement statement = conexao.createStatement();
-            ResultSet linhas = statement.executeQuery(
-                    String.format(SELECIONAR_PEDIDOS_DO_COMPRADOR, compradorId));
-            while (linhas.next()) {
-                Pedido pedido = mapearPedido(linhas);
-                carregarItens(pedido);
-                pedidos.add(pedido);
+            try (PreparedStatement comando = conexao.prepareStatement(SELECIONAR_PEDIDOS_DO_COMPRADOR)) {
+                comando.setString(1, compradorId);
+                try (ResultSet linhas = comando.executeQuery()) {
+                    while (linhas.next()) {
+                        pedidos.add(mapearPedido(linhas));
+                    }
+                }
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
+            for (Pedido pedido : pedidos) {
+                carregarItens(pedido);
+            }
+        } catch (SQLException falha) {
+            throw new PersistenciaException(FALHA_AO_BUSCAR_PEDIDOS, falha);
         }
         return pedidos;
     }
 
+    private static boolean identificadorNoFormatoExigido(String compradorId) {
+        return compradorId != null && COMPRADOR_ID.matcher(compradorId).matches();
+    }
+
     private void criarEsquema() throws SQLException {
-        Statement statement = conexao.createStatement();
-        statement.execute(DDL_PEDIDO);
-        statement.execute(DDL_PEDIDO_ITEM);
+        try (Statement statement = conexao.createStatement()) {
+            statement.execute(DDL_PEDIDO);
+            statement.execute(DDL_PEDIDO_ITEM);
+        }
     }
 
-    private void inserirPedido(Statement statement, Pedido pedido) throws SQLException {
-        statement.executeUpdate(String.format(INSERIR_PEDIDO,
-                pedido.getId(),
-                pedido.getCompradorId(),
-                pedido.getMercado(),
-                pedido.getProtocolo(),
-                pedido.getSubtotal(),
-                pedido.getFrete(),
-                pedido.getTotal()));
+    private void inserirPedido(Pedido pedido) throws SQLException {
+        try (PreparedStatement comando = conexao.prepareStatement(INSERIR_PEDIDO)) {
+            comando.setString(1, pedido.getId());
+            comando.setString(2, pedido.getCompradorId());
+            comando.setString(3, pedido.getMercado());
+            comando.setString(4, pedido.getProtocolo());
+            comando.setBigDecimal(5, pedido.getSubtotal());
+            comando.setBigDecimal(6, pedido.getFrete());
+            comando.setBigDecimal(7, pedido.getTotal());
+            comando.executeUpdate();
+        }
     }
 
-    private void inserirItens(Statement statement, Pedido pedido) throws SQLException {
-        for (Map.Entry<String, Integer> item : pedido.getItens().entrySet()) {
-            statement.executeUpdate(String.format(INSERIR_PEDIDO_ITEM,
-                    pedido.getId(),
-                    item.getKey(),
-                    item.getValue(),
-                    pedido.getValoresPorSku().get(item.getKey())));
+    private void inserirItens(Pedido pedido) throws SQLException {
+        try (PreparedStatement comando = conexao.prepareStatement(INSERIR_PEDIDO_ITEM)) {
+            for (Map.Entry<String, Integer> item : pedido.getItens().entrySet()) {
+                comando.setString(1, pedido.getId());
+                comando.setString(2, item.getKey());
+                comando.setInt(3, item.getValue());
+                comando.setBigDecimal(4, pedido.getValoresPorSku().get(item.getKey()));
+                comando.executeUpdate();
+            }
         }
     }
 
@@ -109,12 +168,14 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
     private void carregarItens(Pedido pedido) throws SQLException {
-        Statement statement = conexao.createStatement();
-        ResultSet linhas = statement.executeQuery(
-                String.format(SELECIONAR_ITENS_DO_PEDIDO, pedido.getId()));
-        while (linhas.next()) {
-            pedido.getItens().put(linhas.getString("sku"), linhas.getInt("quantidade"));
-            pedido.getValoresPorSku().put(linhas.getString("sku"), linhas.getBigDecimal("valor"));
+        try (PreparedStatement comando = conexao.prepareStatement(SELECIONAR_ITENS_DO_PEDIDO)) {
+            comando.setString(1, pedido.getId());
+            try (ResultSet linhas = comando.executeQuery()) {
+                while (linhas.next()) {
+                    pedido.getItens().put(linhas.getString("sku"), linhas.getInt("quantidade"));
+                    pedido.getValoresPorSku().put(linhas.getString("sku"), linhas.getBigDecimal("valor"));
+                }
+            }
         }
     }
 }
