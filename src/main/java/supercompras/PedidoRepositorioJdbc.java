@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 public class PedidoRepositorioJdbc implements PedidoRepositorio {
 
@@ -34,6 +36,13 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
 
     private static final String SELECIONAR_ITENS_DO_PEDIDO =
             "SELECT sku, quantidade, valor FROM pedido_item WHERE pedido_id = ?";
+
+    private static final Logger LOGGER = Logger.getLogger(PedidoRepositorioJdbc.class.getName());
+
+    private static final Pattern COMPRADOR_ID = Pattern.compile("[a-z0-9][a-z0-9_.-]{2,29}");
+
+    private static final String BUSCA_REJEITADA =
+            "busca de pedidos rejeitada: identificador de comprador fora do formato exigido";
 
     private static final String FALHA_AO_CRIAR_ESQUEMA = "falha ao criar o esquema de pedidos";
 
@@ -87,6 +96,10 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
     public List<Pedido> buscarPorComprador(String compradorId) {
+        if (!identificadorNoFormatoExigido(compradorId)) {
+            LOGGER.warning(BUSCA_REJEITADA);
+            return List.of();
+        }
         List<Pedido> pedidos = new ArrayList<>();
         try {
             try (PreparedStatement comando = conexao.prepareStatement(SELECIONAR_PEDIDOS_DO_COMPRADOR)) {
@@ -104,6 +117,10 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             throw new PersistenciaException(FALHA_AO_BUSCAR_PEDIDOS, falha);
         }
         return pedidos;
+    }
+
+    private static boolean identificadorNoFormatoExigido(String compradorId) {
+        return compradorId != null && COMPRADOR_ID.matcher(compradorId).matches();
     }
 
     private void criarEsquema() throws SQLException {
