@@ -23,7 +23,10 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | 4 | M4 | | | | | |
 | 5 | M5 | | | | | |
 | 6 | M6 | | | | | |
-| 7 | M7 | | | | | |
+| 7 | M7 @gbevi | Nome enigmático e campo exposto: `Connection c`, visibilidade de pacote e mutável | `PedidoRepositorioJdbc` | *Rename Field* + `private final` | `PedidoRepositorioJdbcCaracterizacaoTest` (7 testes, verdes entre cada passo; arquivo removido em `4a14e7c`/`20ce854`/`667bb1e` conforme cada RN entrou) | `3c7d2a0` |
+| 7.1 | M7 @gbevi | Texto mágico: 6 comandos SQL soltos no meio dos métodos | `PedidoRepositorioJdbc` | *Replace Magic Literal* (constantes nomeadas) | `PedidoRepositorioJdbcCaracterizacaoTest` (7 testes, verdes entre cada passo; arquivo removido em `4a14e7c`/`20ce854`/`667bb1e` conforme cada RN entrou) | `6ca93c2` |
+| 7.2 | M7 @gbevi | Método longo e responsabilidades misturadas: `buscarPorComprador` com 26 linhas fazendo consulta, mapeamento e consulta aninhada | `PedidoRepositorioJdbc` | *Extract Method*: `criarEsquema`, `inserirPedido`, `inserirItens`, `mapearPedido`, `carregarItens` | `PedidoRepositorioJdbcCaracterizacaoTest` (7 testes, verdes entre cada passo; arquivo removido em `4a14e7c`/`20ce854`/`667bb1e` conforme cada RN entrou) | `0bcdbde` |
+| 7.3 | M7 @gbevi | Exceção engolida: três `catch (SQLException e) { e.printStackTrace(); }` | `PedidoRepositorioJdbc` | *Replace Error Code with Exception*: `PersistenciaException` com a causa original | `PedidoRepositorioJdbcRobustezTest.falhaSqlViraPersistenciaExceptionComACausaOriginal` | `667bb1e` |
 | 8 | M8 | | | | | |
 
 _Cada integrante registra **pelo menos dois** smells/refatorações da sua área (adicione linhas abaixo da sua)._
@@ -42,8 +45,8 @@ _Cada integrante registra **pelo menos dois** smells/refatorações da sua área
 | RN-08 | M6 | | | | |
 | RN-09 | M5 | | | | |
 | RN-10 | M6 | | | | |
-| RN-11 | M7 (SQL) · M1 (logs) | | | | |
-| RN-12 | M8 (objetos devolvidos) · M7 (JDBC) | | | | |
+| RN-11 | M7 @gbevi (SQL) · M1 (logs) | `PedidoRepositorioJdbcSqlSeguroTest` (8 testes) · `PedidoRepositorioJdbcAtaqueTest` (injeção e log) | `54945a6` · `13462be` | `4a14e7c` · `c107e71` | — |
+| RN-12 | M8 (objetos devolvidos) · M7 @gbevi (JDBC) | `PedidoRepositorioJdbcRobustezTest` (12 testes) · `PedidoRepositorioJdbcAtaqueTest` (falha injetada) | `bc57a82` · `328d1ab` · `a324f77` | `20ce854` · `667bb1e` · `9bdff5b` | — |
 
 ## 4. Defesas: técnica, lugar, ataque e teste
 
@@ -54,8 +57,8 @@ _Cada integrante registra **pelo menos dois** smells/refatorações da sua área
 | Asserção | M5 | | | | |
 | Exceção com contexto | M6 | | | | |
 | Cópia defensiva / imutabilidade | M8 | | | | |
-| `try-with-resources` | M7 | | | | |
-| Consulta parametrizada | M7 | | | | |
+| `try-with-resources` | M7 @gbevi | Os 5 pontos de `PedidoRepositorioJdbc` que abrem `Statement`, `PreparedStatement` ou `ResultSet` | Vazamento de cursores e handles do banco em qualquer caminho, inclusive o de falha | `PedidoRepositorioJdbcAtaqueTest.falhaNoPrimeiroExecuteUpdateDesfazTudoESoltaTodosOsRecursos` (ataca com `SQLException` injetada e cobra 0 recursos vazados) | Custo nenhum em tempo de execução; obriga a não guardar o recurso em campo, o que impediria reaproveitar um `PreparedStatement` entre chamadas |
+| Consulta parametrizada | M7 @gbevi | Todo SQL de `PedidoRepositorioJdbc`: `INSERIR_PEDIDO`, `INSERIR_PEDIDO_ITEM` e os dois `SELECT` | Injeção de SQL: antes, um nome de mercado derrubava a tabela `pedido_item` de verdade | `PedidoRepositorioJdbcAtaqueTest.injecaoNaBuscaNaoVazaPedidoDeOutroComprador` (7 payloads) e `.injecaoNaBuscaNaoDerrubaNemAlteraOBanco` | O banco passa a receber o valor literal, então `%` e `_` deixam de ser curinga; nenhuma busca do sistema depende disso |
 | Log seguro | M1 | | | | |
 | Mercado hostil (desqualificação) | M3 | | | | |
 | Dinheiro sem `double` / tipo forte | M4 | | | | |
@@ -84,7 +87,7 @@ _O que o sistema ainda não protege. Honestidade vale ponto na defesa. Cada inte
 - **M4:**
 - **M5:**
 - **M6:**
-- **M7:**
+- **M7:** `getItens()` e `getValoresPorSku()` dos pedidos lidos do banco ainda são mutáveis — a lista externa é imutável (`List.copyOf`), mas os mapas de dentro não. É a parte da RN-12 que pertence ao M8 (#37); quando `Pedido` virar imutável basta ajustar `mapearPedido`/`carregarItens`. Segundo ponto: se `setAutoCommit` falhar no `finally` enquanto outra exceção está subindo, a exceção original se perde (semântica do Java); não protegi porque exigiria `addSuppressed` manual num cenário em que a conexão já está inutilizável. Terceiro: a regex da RN-01 está duplicada no repositório e na área do M1, e vale unificar.
 - **M8:**
 
 ## 8. Quem fez o quê
@@ -99,5 +102,5 @@ _Cada integrante preenche a **própria** linha._
 | M4 | Total, desempate e dinheiro | |
 | M5 | Fracionamento e formato do resultado | |
 | M6 | Compra, fail-over e encerramento | |
-| M7 | Persistência JDBC e SQL seguro | |
+| M7 @gbevi | Persistência JDBC e SQL seguro | Reescrevi `PedidoRepositorioJdbc` pelas 4 frentes (issues #31 a #34, PRs #46 a #49). Caracterização: `ConexaoEspia`, dublê de `Connection` por `java.lang.reflect.Proxy` que conta recursos abertos × fechados e injeta `SQLException` no n-ésimo `executeUpdate`, e `PedidoJdbcFixture` (H2 em memória isolado por teste). Refatoração: `3c7d2a0`, `6ca93c2`, `0bcdbde`. TDD de RN-11 e RN-12 em 4 ciclos vermelho→verde: `54945a6`→`4a14e7c`, `bc57a82`→`20ce854`, `328d1ab`→`667bb1e`, `13462be`→`c107e71`. Blindagem: `a324f77`→`9bdff5b`, 13 testes de ataque. 33 testes no total. |
 | M8 | Infra, dublês e imutabilidade | |
