@@ -129,6 +129,16 @@ public class PedidoRepositorioJdbcRobustezTest {
     }
 
     @Test
+    public void identificadorForaDoFormatoNemChegaAoBanco() {
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(espia.conexao());
+        int statementsDepoisDoConstrutor = espia.statementsAbertos();
+
+        repositorio.buscarPorComprador("' OR '1'='1");
+
+        assertEquals(statementsDepoisDoConstrutor, espia.statementsAbertos());
+    }
+
+    @Test
     public void nuncaFechaAConexaoQueRecebeu() {
         PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(espia.conexao());
 
