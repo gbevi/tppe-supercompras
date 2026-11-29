@@ -5,7 +5,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -15,12 +18,12 @@ import java.util.regex.Pattern;
 public class PedidoRepositorioJdbc implements PedidoRepositorio {
 
     private static final String DDL_PEDIDO =
-            "CREATE TABLE IF NOT EXISTS pedido (id VARCHAR(200) PRIMARY KEY, comprador_id VARCHAR(100), "
-            + "mercado VARCHAR(200), protocolo VARCHAR(200), subtotal DECIMAL(19,2), frete DECIMAL(19,2), "
+            "CREATE TABLE IF NOT EXISTS pedido (id VARCHAR PRIMARY KEY, comprador_id VARCHAR, "
+            + "mercado VARCHAR, protocolo VARCHAR, subtotal DECIMAL(19,2), frete DECIMAL(19,2), "
             + "total DECIMAL(19,2))";
 
     private static final String DDL_PEDIDO_ITEM =
-            "CREATE TABLE IF NOT EXISTS pedido_item (pedido_id VARCHAR(200), sku VARCHAR(20), "
+            "CREATE TABLE IF NOT EXISTS pedido_item (pedido_id VARCHAR, sku VARCHAR, "
             + "quantidade INT, valor DECIMAL(19,2))";
 
     private static final String INSERIR_PEDIDO =
@@ -81,13 +84,13 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             inserirPedido(pedido);
             inserirItens(pedido);
             conexao.commit();
-        } catch (SQLException falha) {
+        } catch (SQLException | RuntimeException falha) {
             desfazer(falha);
             throw falha;
         }
     }
 
-    private void desfazer(SQLException falha) {
+    private void desfazer(Throwable falha) {
         try {
             conexao.rollback();
         } catch (SQLException erroAoDesfazer) {
@@ -168,14 +171,19 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
     private void carregarItens(Pedido pedido) throws SQLException {
+        Map<String, Integer> itens = new LinkedHashMap<>();
+        Map<String, BigDecimal> valores = new LinkedHashMap<>();
         try (PreparedStatement comando = conexao.prepareStatement(SELECIONAR_ITENS_DO_PEDIDO)) {
             comando.setString(1, pedido.getId());
             try (ResultSet linhas = comando.executeQuery()) {
                 while (linhas.next()) {
-                    pedido.getItens().put(linhas.getString("sku"), linhas.getInt("quantidade"));
-                    pedido.getValoresPorSku().put(linhas.getString("sku"), linhas.getBigDecimal("valor"));
+                    String sku = linhas.getString("sku");
+                    itens.put(sku, linhas.getInt("quantidade"));
+                    valores.put(sku, linhas.getBigDecimal("valor"));
                 }
             }
         }
+        pedido.setItens(Collections.unmodifiableMap(itens));
+        pedido.setValoresPorSku(Collections.unmodifiableMap(valores));
     }
 }

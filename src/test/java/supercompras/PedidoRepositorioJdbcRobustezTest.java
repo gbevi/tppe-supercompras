@@ -5,11 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
-import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 import org.junit.After;
 import org.junit.Before;
@@ -62,10 +59,11 @@ public class PedidoRepositorioJdbcRobustezTest {
 
     @Test
     public void falhaAoGravarUmItemDesfazOPedidoInteiro() throws SQLException {
-        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(espia.conexao());
+        espia.falharNoExecuteUpdate(2);
 
         assertThrows(PersistenciaException.class,
-                () -> repositorio.salvar(pedidoComSkuLongoDemais()));
+                () -> repositorio.salvar(PedidoJdbcFixture.pedido("P-1", "ana")));
 
         assertEquals(0, PedidoJdbcFixture.contarLinhas(conexao, "pedido"));
         assertEquals(0, PedidoJdbcFixture.contarLinhas(conexao, "pedido_item"));
@@ -73,10 +71,11 @@ public class PedidoRepositorioJdbcRobustezTest {
 
     @Test
     public void falhaSqlViraPersistenciaExceptionComACausaOriginal() {
-        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(espia.conexao());
+        espia.falharNoExecuteUpdate(1);
 
         PersistenciaException falha = assertThrows(PersistenciaException.class,
-                () -> repositorio.salvar(pedidoComSkuLongoDemais()));
+                () -> repositorio.salvar(PedidoJdbcFixture.pedido("P-1", "ana")));
 
         assertTrue(falha.getCause() instanceof SQLException);
     }
@@ -113,10 +112,11 @@ public class PedidoRepositorioJdbcRobustezTest {
     @Test
     public void autocommitVoltaAoValorOriginalMesmoQuandoSalvarFalha() throws SQLException {
         conexao.setAutoCommit(true);
-        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(espia.conexao());
+        espia.falharNoExecuteUpdate(1);
 
         assertThrows(PersistenciaException.class,
-                () -> repositorio.salvar(pedidoComSkuLongoDemais()));
+                () -> repositorio.salvar(PedidoJdbcFixture.pedido("P-1", "ana")));
 
         assertTrue(conexao.getAutoCommit());
     }
@@ -146,15 +146,5 @@ public class PedidoRepositorioJdbcRobustezTest {
         repositorio.buscarPorComprador("ana");
 
         assertFalse(espia.conexaoFechada());
-    }
-
-    private static Pedido pedidoComSkuLongoDemais() {
-        Map<String, Integer> itens = new LinkedHashMap<>();
-        itens.put("LEI-0001", 2);
-        itens.put("SKU-ACIMA-DO-LIMITE-DE-VINTE-CARACTERES", 1);
-        Map<String, BigDecimal> valores = new LinkedHashMap<>();
-        valores.put("LEI-0001", new BigDecimal("10.00"));
-        valores.put("SKU-ACIMA-DO-LIMITE-DE-VINTE-CARACTERES", new BigDecimal("1.00"));
-        return PedidoJdbcFixture.pedido("P-1", "ana", "Mercado Bom", itens, valores);
     }
 }

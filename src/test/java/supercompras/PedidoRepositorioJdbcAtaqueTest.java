@@ -8,10 +8,14 @@ import static org.junit.Assert.assertTrue;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.AbstractSet;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -194,6 +198,128 @@ public class PedidoRepositorioJdbcAtaqueTest {
         List<Pedido> pedidos = repositorio.buscarPorComprador("ana");
 
         assertThrows(UnsupportedOperationException.class, () -> pedidos.add(new Pedido()));
+    }
+
+    @Test
+    public void itensDoPedidoLidoDoBancoNaoPodemSerAlterados() {
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+        repositorio.salvar(PedidoJdbcFixture.pedido("P-1", "ana"));
+
+        Pedido lido = repositorio.buscarPorComprador("ana").get(0);
+
+        assertThrows(UnsupportedOperationException.class, () -> lido.getItens().put("XXX-9999", 1));
+        assertThrows(UnsupportedOperationException.class,
+                () -> lido.getValoresPorSku().put("XXX-9999", BigDecimal.ONE));
+        assertThrows(UnsupportedOperationException.class, () -> lido.getItens().clear());
+    }
+
+    @Test
+    public void pedidoSemItensDevolveMapasImutaveis() throws SQLException {
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+        Pedido semItens = PedidoJdbcFixture.pedido("P-1", "ana", "Mercado Bom",
+                new LinkedHashMap<>(), new LinkedHashMap<>());
+        repositorio.salvar(semItens);
+
+        Pedido lido = repositorio.buscarPorComprador("ana").get(0);
+
+        assertTrue(lido.getItens().isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> lido.getItens().put("XXX-9999", 1));
+    }
+
+    @Test
+    public void itemGravadoComValorNuloNaoQuebraALeitura() throws SQLException {
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+        repositorio.salvar(PedidoJdbcFixture.pedido("P-1", "ana"));
+        try (Statement statement = conexao.createStatement()) {
+            statement.executeUpdate(
+                    "INSERT INTO pedido_item VALUES ('P-1', 'CAF-0042', 1, NULL)");
+        }
+
+        Pedido lido = repositorio.buscarPorComprador("ana").get(0);
+
+        assertEquals(2, lido.getItens().size());
+        assertTrue(lido.getValoresPorSku().containsKey("CAF-0042"));
+    }
+
+    @Test
+    public void mercadoHostilComNomeEProtocoloEnormesNaoDerrubaAGravacao() {
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+        String enorme = "M".repeat(5000);
+        Pedido pedido = PedidoJdbcFixture.pedido(enorme + "-ana", "ana", enorme);
+        pedido.setProtocolo(enorme);
+
+        repositorio.salvar(pedido);
+
+        Pedido lido = repositorio.buscarPorComprador("ana").get(0);
+        assertEquals(enorme, lido.getMercado());
+        assertEquals(enorme, lido.getProtocolo());
+    }
+
+    @Test
+    public void falhaQueNaoEhSqlTambemDesfazATransacao() throws SQLException {
+        conexao.setAutoCommit(true);
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+
+        assertThrows(RuntimeException.class,
+                () -> repositorio.salvar(pedidoComMapaQueExplodeNoMeio()));
+
+        assertEquals(0, PedidoJdbcFixture.contarLinhas(conexao, "pedido"));
+        assertEquals(0, PedidoJdbcFixture.contarLinhas(conexao, "pedido_item"));
+    }
+
+    @Test
+    public void falhaQueNaoEhSqlRestauraOAutocommit() throws SQLException {
+        conexao.setAutoCommit(false);
+        PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
+
+        assertThrows(RuntimeException.class,
+                () -> repositorio.salvar(pedidoComMapaQueExplodeNoMeio()));
+
+        assertFalse(conexao.getAutoCommit());
+    }
+
+    private static Pedido pedidoComMapaQueExplodeNoMeio() {
+        Map<String, Integer> itens = new LinkedHashMap<>();
+        itens.put("LEI-0001", 2);
+        itens.put("CAF-0042", 1);
+        Map<String, BigDecimal> valores = new LinkedHashMap<>();
+        valores.put("LEI-0001", new BigDecimal("10.00"));
+        valores.put("CAF-0042", new BigDecimal("20.00"));
+        Pedido pedido = PedidoJdbcFixture.pedido("P-1", "ana", "Mercado Bom", itens, valores);
+        Map<String, Integer> explosivo = new LinkedHashMap<>() {
+            @Override
+            public Set<Map.Entry<String, Integer>> entrySet() {
+                return new AbstractSet<>() {
+                    @Override
+                    public Iterator<Map.Entry<String, Integer>> iterator() {
+                        Iterator<Map.Entry<String, Integer>> original = itens.entrySet().iterator();
+                        return new Iterator<>() {
+                            private int entregues;
+
+                            @Override
+                            public boolean hasNext() {
+                                return original.hasNext();
+                            }
+
+                            @Override
+                            public Map.Entry<String, Integer> next() {
+                                if (entregues++ == 1) {
+                                    throw new IllegalStateException("mapa hostil");
+                                }
+                                return original.next();
+                            }
+                        };
+                    }
+
+                    @Override
+                    public int size() {
+                        return itens.size();
+                    }
+                };
+            }
+        };
+        pedido.setItens(explosivo);
+        return pedido;
     }
 
     private List<LogRecord> capturarLogs() {
