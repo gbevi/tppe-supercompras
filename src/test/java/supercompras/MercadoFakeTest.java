@@ -60,7 +60,7 @@ public class MercadoFakeTest {
     }
 
     @Test
-    public void lancaAFalhaConfiguradaEmCadaChamada() {
+    public void lancaAFalhaConfiguradaEmCadaChamada() throws Exception {
         MercadoIndisponivelException indisponivel = new MercadoIndisponivelException("fora do ar");
         RuntimeException bug = new IllegalStateException("bug");
         Error grave = new OutOfMemoryError("sem memória");
@@ -84,7 +84,7 @@ public class MercadoFakeTest {
         try {
             m.comprar(lote(), new HashMap<>());
             fail();
-        } catch (Throwable e) {
+        } catch (OutOfMemoryError e) {
             assertSame(grave, e);
         }
     }

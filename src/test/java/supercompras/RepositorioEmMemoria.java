@@ -14,6 +14,12 @@ import java.util.Map;
  * <pre>
  * RepositorioEmMemoria repo = new RepositorioEmMemoria().falhaAoSalvar("bia");
  * </pre>
+ *
+ * <p>Atenção: guarda a própria referência de cada {@link Pedido}, não uma cópia. Enquanto o
+ * {@code Pedido} do legado for mutável, o que {@link #tentativas()} e {@link #salvos()} mostram
+ * reflete o estado atual do objeto, inclusive alterações feitas depois do {@code salvar}. Para
+ * conferir o valor gravado, leia os campos logo após a chamada. Com a RN-12 (issue #38) o
+ * {@code Pedido} fica imutável e esta ressalva deixa de valer.
  */
 final class RepositorioEmMemoria implements PedidoRepositorio {
 

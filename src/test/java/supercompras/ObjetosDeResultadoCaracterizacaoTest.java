@@ -2,7 +2,6 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -13,7 +12,7 @@ import org.junit.Test;
 /**
  * Caracterização do legado: registra como {@link Pedido} e {@link ResultadoRodada} se comportam
  * HOJE, mesmo onde está errado. Estes testes serão invertidos ou removidos quando a RN-12
- * (objetos devolvidos imutáveis) for implementada.
+ * (objetos devolvidos imutáveis, issue #38) for implementada.
  */
 public class ObjetosDeResultadoCaracterizacaoTest {
 
@@ -75,6 +74,6 @@ public class ObjetosDeResultadoCaracterizacaoTest {
         resultado.getPedidos().add(new Pedido());
 
         assertEquals(1, resultado.getPedidos().size());
-        assertTrue(resultado.getPedidos() == resultado.pedidos);
+        assertSame(resultado.pedidos, resultado.getPedidos());
     }
 }
