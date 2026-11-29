@@ -3,6 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ./build.sh
-LIBS=$(ls libs/*.jar | tr '\n' ':')
+# O java do Windows (chamado pelo Git Bash, MSYS ou Cygwin) separa o classpath com ';'.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) SEP=';' ;;
+  *) SEP=':' ;;
+esac
+LIBS=$(ls libs/*.jar | tr '\n' "$SEP")
 CLASSES=$(cd src/test/java && find . -name '*Test.java' | sed 's|^\./||; s|\.java$||; s|/|.|g' | tr '\n' ' ')
-java -ea -Dfile.encoding=UTF-8 -cp "out/main:out/test:$LIBS" org.junit.runner.JUnitCore $CLASSES
+java -ea -Dfile.encoding=UTF-8 -cp "out/main${SEP}out/test${SEP}$LIBS" org.junit.runner.JUnitCore $CLASSES
