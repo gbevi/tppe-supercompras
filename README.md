@@ -422,7 +422,8 @@ limitações do próprio trabalho.
 # 10. Como compilar e testar
 
 1. Baixe os três `.jar` listados em `libs/LEIAME.txt` e coloque-os em `libs/`.
-2. Em Linux ou  macOS:
+2. Em Linux, macOS ou Windows pelo Git Bash (os scripts escolhem sozinhos o
+   separador de classpath: `:` no Unix, `;` no Windows):
 
 ```
 ./build.sh      # compila main e test (Java 17)
