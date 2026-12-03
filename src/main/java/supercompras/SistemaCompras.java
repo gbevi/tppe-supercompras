@@ -2,6 +2,7 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 /**
@@ -13,6 +14,8 @@ public class SistemaCompras {
     public PedidoRepositorio repo;
     private final Map<String, ListaDeCompras> listas = new LinkedHashMap<>();
     static int contador = 0;
+
+    private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
 
     private static final Pattern SKU = Pattern.compile("[A-Z]{3}-[0-9]{4}");
 
@@ -31,24 +34,29 @@ public class SistemaCompras {
 
     // recebe a lista de um comprador
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
         if (listas.containsKey(compradorId)) {
-            throw new EntradaInvalidaException(SEGUNDA_LISTA);
+            throw rejeitar(SEGUNDA_LISTA);
         }
         if (itens == null || itens.isEmpty() || itens.size() > 20) {
-            throw new EntradaInvalidaException(TAMANHO_INVALIDO);
+            throw rejeitar(TAMANHO_INVALIDO);
         }
         for (Map.Entry<String, Integer> item : itens.entrySet()) {
             String sku = item.getKey();
             if (sku == null || !SKU.matcher(sku).matches()) {
-                throw new EntradaInvalidaException(SKU_FORA_DO_FORMATO);
+                throw rejeitar(SKU_FORA_DO_FORMATO);
             }
             Integer quantidade = item.getValue();
             if (quantidade == null || quantidade < 1 || quantidade > 999) {
-                throw new EntradaInvalidaException(QUANTIDADE_INVALIDA);
+                throw rejeitar(QUANTIDADE_INVALIDA);
             }
         }
         listas.put(compradorId, new ListaDeCompras(compradorId, itens));
+    }
+
+    /** Registra a rejeição em uma linha, sem a entrada bruta, e devolve a exceção para lançar. */
+    private static EntradaInvalidaException rejeitar(String motivo) {
+        LOGGER.warning(motivo);
+        return new EntradaInvalidaException(motivo);
     }
 
     // fecha a rodada: cota, compra e divide
