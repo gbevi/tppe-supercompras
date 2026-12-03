@@ -18,7 +18,11 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | # | Resp. | Smell encontrado (nome do catálogo) | Onde estava | Refatoração aplicada (nome) | Teste que protegeu | Commit |
 |---|---|---|---|---|---|---|
 | 1 | M1 | | | | | |
-| 2 | M2 | | | | | |
+| 2 | M2 @PhMoraiis | Campo público mutável (*Mutable Data*): `public Map<String, Map<String, Integer>> listas`; qualquer um punha ou tirava listas sem passar por `receberLista` | `SistemaCompras` | *Encapsulate Field*: `private final`, `receberLista` vira a única porta de entrada (o lugar da validação da RN-02) | `ListaELoteCaracterizacaoTest` (8 testes, criados em `96245d6`, verdes entre cada passo e sem nenhuma alteração; 7 deles removidos depois, cada um no commit que implementou a regra: `1c92025`, `1c72040`, `2544954`, `fbcce25`) | `3271710` |
+| 2.1 | M2 @PhMoraiis | Método longo (*Long Method*): `fecharRodada` com 88 linhas agrupando, cotando, comprando, calculando frete, dividindo, persistindo e limpando | `SistemaCompras.fecharRodada` | *Extract Method*: `agruparLote()` | `ListaELoteCaracterizacaoTest` (os mesmos 8 testes) | `2ad9ced` |
+| 2.2 | M2 @PhMoraiis | Laço de cinco linhas com `containsKey`/`put` e duas buscas por SKU; `keySet()` + `get()` e variáveis de uma letra (`c`, `l`) | `SistemaCompras`, agrupamento do lote | *Substitute Algorithm*: `lote.merge(sku, qtd, Integer::sum)`, com `entrySet()` | `ListaELoteCaracterizacaoTest` (os mesmos 8 testes) | `c71529a` |
+| 2.3 | M2 @PhMoraiis | Obsessão por primitivos (*Primitive Obsession*): a lista era um `Map<String, Map<String, Integer>>` anônimo | `SistemaCompras.listas` | *Extract Class*: `ListaDeCompras` (comprador + itens, campos `final`, sem setters) | `ListaELoteCaracterizacaoTest` (os mesmos 8 testes) | `84b385e` |
+| 2.4 | M2 @PhMoraiis | Obsessão por primitivos: o lote era um `TreeMap` montado dentro de `SistemaCompras`, longe da regra de soma que o define | `SistemaCompras.agruparLote` | *Extract Class*: `Lote`, que só nasce por `Lote.agrupar(listas)` | `ListaELoteCaracterizacaoTest` (os mesmos 8 testes) | `02363ef` |
 | 3 | M3 | | | | | |
 | 4 | M4 | | | | | |
 | 5 | M5 | | | | | |
@@ -34,6 +38,8 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 
 _Cada integrante registra **pelo menos dois** smells/refatorações da sua área (adicione linhas abaixo da sua)._
 
+_Nota do M2: as classes extraídas em 2.3 e 2.4 nasceram valores pela metade, de propósito. Campos `final` e sem setters, mas ainda guardando os mapas por referência, como o legado: tornar o conteúdo imutável mudaria comportamento e quebraria a caracterização. A imutabilidade do lote entrou depois como RN-03 e a cópia da lista como RN-02 (seção 3), cada uma com o seu commit `test:` vermelho._
+
 _Nota do M7: a suíte de caracterização usada como rede de proteção acima registrava o legado como ele era, mas nem tudo nela era defeito. `naoMexeNoAutocommitENaoFechaAConexao` documentava dois comportamentos **já corretos** (o legado nunca fechava a conexão que recebia), justamente para que a refatoração não os quebrasse sem querer. Os demais testes daquele arquivo sim registravam defeito._
 
 ## 3. TDD: regra por regra
@@ -41,8 +47,8 @@ _Nota do M7: a suíte de caracterização usada como rede de proteção acima re
 | Regra | Resp. | Teste(s) que a especificam | Commit vermelho (`test:`) | Commit verde (`feat:`/`fix:`) | Refatoração posterior |
 |---|---|---|---|---|---|
 | RN-01 | M1 | | | | |
-| RN-02 | M2 (estrutura, cópia, unicidade) · M1 (mensagem e log) | | | | |
-| RN-03 | M2 | | | | |
+| RN-02 | M2 @PhMoraiis (estrutura, cópia, unicidade) · M1 (mensagem e log) | `ReceberListaTest` (18 testes: SKU, quantidade, tamanho, nulos, uma lista por rodada, sem rastro, `WARNING` sem a entrada bruta; o ciclo do log, `f0f9e04`→`2c2a0c4`, entrou na frente C porque a #3 do M1 ainda não tinha PR, e o M1 completa esta linha com os testes dele) · `ReceberListaAtaqueTest` (11 testes: cópia defensiva e mapa malicioso) | Estrutura e unicidade: `c216cea` · `d946743` · `a61c45c` · `aea9f62` · `f0f9e04`. Cópia e mapa malicioso: `bc80526` · `8b12cc8` · `7a97a66` · `6246c56` · `a248b05`. Regressões que nasceram verdes (a propriedade já valia por construção; mutação fora da suíte mostrou que o teste pega o defeito): `6489347` · `7ef43be` · `dd898ed` | Na mesma ordem: `c818fe3` · `2be9e78` · `1c92025` · `1c72040` · `2c2a0c4`. Depois: `fbcce25` · `25eb744` · `4e1e79c` · `81eba13` · `d17ed69` | `e208e41` (*Move Method*: tamanho, SKU e quantidade saem de `SistemaCompras` para `ListaDeCompras.validada`) · `f9f8444` (*Extract Method*: `copiar` e `validar` saem de `validada`) |
+| RN-03 | M2 @PhMoraiis | `LoteDaRodadaTest` (4 testes: soma por SKU entre compradores; `put`, `remove`, `clear`, `replaceAll`, `entry.setValue`, `keySet().remove` e `values().clear()` lançam `UnsupportedOperationException`; a tentativa de um mercado não chega aos demais) | `6523ab1`. Regressão da soma, que o legado já fazia: `b6198a5` | `2544954` (`Collections.unmodifiableMap` sobre o `TreeMap` que só o `Lote` referencia) | — (a classe `Lote` já tinha sido extraída na frente B, `02363ef`) |
 | RN-04 | M3 | | | | |
 | RN-05 | M4 | | | | |
 | RN-06 | M4 | | | | |
@@ -64,7 +70,7 @@ _Nota do M7: a suíte de caracterização usada como rede de proteção acima re
 | Técnica defensiva | Resp. | Onde foi aplicada | Problema que evita | Teste que ataca a defesa | Custo / efeito colateral |
 |---|---|---|---|---|---|
 | Barricada | M1 | | | | |
-| Fail fast / pré-condição | M2 | | | | |
+| Fail fast / pré-condição | M2 @PhMoraiis | `ListaDeCompras.validada` (copiar → validar a cópia → guardar a cópia) e `SistemaCompras.receberLista`, cujo único `listas.put` só roda depois da lista inteira lida e validada; `ListaDeCompras.copiar` para de ler no 21º item | Lista aceita pela metade ou comprador "ocupado" por uma lista rejeitada; leitura sem fim de um `entrySet` hostil; pré-alocação guiada por um `size()` mentiroso (`OutOfMemoryError`) | `ReceberListaAtaqueTest.rejeicaoEmQualquerPontoDaLeituraNaoDeixaRastro` (5 ataques), `.mapaSemFimEhRejeitadoSemLerMaisDoQueVinteEUmItens` (limite de 2 s), `.mapaQueDeclaraOutroTamanhoEhAceitoPeloQueRealmenteTem` (conta 0 chamadas a `size()`) e `ReceberListaTest.cadaTipoDeRejeicaoDeixaOCompradorLivre` | A atomicidade sai de graça: é ordem de execução. Parar no 21º item custa um contador `int`, e o pior caso cai de "ilimitado" para 21 leituras. É validação na barricada, não pré-condição: mapa nulo e chave nula são entrada inválida pela RN-02 e viram `EntradaInvalidaException`, não `NullPointerException`; e não há asserção, porque tudo vem de fora e `assert` fica desligado sem `-ea`. Falha do mapa vira rejeição genérica sem a exceção original como causa, então perde-se o diagnóstico em troca de não registrar a entrada bruta |
 | Asserção | M5 | | | | |
 | Exceção com contexto | M6 | | | | |
 | Cópia defensiva / imutabilidade | M8 | | | | |
@@ -97,7 +103,7 @@ _Pelo menos duas decisões em que houve discordância, as alternativas e o crit�
 _O que o sistema ainda não protege. Honestidade vale ponto na defesa. Cada integrante adiciona pelo menos uma limitação da sua área._
 
 - **M1:**
-- **M2:**
+- **M2 @PhMoraiis:** O `SistemaCompras` não é seguro para chamadas concorrentes. A RN-02 cobre o mapa alterado em outra *thread*, e isso está defendido (o mapa é lido uma vez e a cópia é o que se valida e guarda), mas duas chamadas simultâneas a `receberLista` para o mesmo comprador fazem `containsKey` e `put` sobre um `LinkedHashMap` comum, sem sincronização: as duas podem passar pela regra de uma lista por rodada, e uma `receberLista` durante `fecharRodada` pode lançar `ConcurrentModificationException`. Não há teste para isso; um teste com *threads* reais não seria determinístico. Segundo: quando o mapa recebido falha no meio da leitura, a exceção original é descartada (não vai como causa da `EntradaInvalidaException`), porque pode trazer o SKU ou uma linha de log forjada; o preço é perder o diagnóstico. Terceiro, sobre a evidência: o vermelho do `size()` mentiroso (`7a97a66`) apareceu como `OutOfMemoryError` numa máquina com *heap* padrão de 4 GB; com *heap* maior a pré-alocação passaria, lenta. Por isso o teste também conta as chamadas a `size()` (tem de ser 0), e esse vermelho não depende da máquina. Quarto: `Pedido.getItens()` devolve a cópia interna da lista como `LinkedHashMap` mutável; ela já não é o mapa do chamador, e a imutabilidade dos objetos devolvidos (RN-12) é do M8.
 - **M3:**
 - **M4:**
 - **M5:**
@@ -112,7 +118,7 @@ _Cada integrante preenche a **própria** linha._
 | Integrante | Frente | Principais contribuições (commits, testes, partes do código) |
 |---|---|---|
 | M1 | Entrada: comprador, mensagens e logs | |
-| M2 | Lista de compras e lote | |
+| M2 @PhMoraiis | Lista de compras e lote | Levei a RN-02 e a RN-03 pelas 4 frentes (issues #6 a #9, PRs #54 a #57). Caracterização: `ListaELoteCaracterizacaoTest`, 8 testes sobre os dublês do #36 (`96245d6`). Refatoração: `3271710`, `2ad9ced`, `c71529a`, `84b385e`, `02363ef`; nasceram `ListaDeCompras` e `Lote`. TDD em 6 ciclos vermelho→verde: `c216cea`→`c818fe3`, `d946743`→`2be9e78`, `a61c45c`→`1c92025`, `aea9f62`→`1c72040`, `f0f9e04`→`2c2a0c4`, `6523ab1`→`2544954`, mais `e208e41` (*Move Method*). Blindagem contra mapa malicioso em 5 ciclos: `bc80526`→`fbcce25`, `8b12cc8`→`25eb744`, `7a97a66`→`4e1e79c`, `6246c56`→`81eba13`, `a248b05`→`d17ed69`, mais `f9f8444` (*Extract Method*). 4 regressões que nasceram verdes (`6489347`, `b6198a5`, `7ef43be`, `dd898ed`), cada uma conferida com mutação fora da suíte. 34 testes da área na árvore. |
 | M3 | Cotação e mercado hostil | |
 | M4 | Total, desempate e dinheiro | |
 | M5 | Fracionamento e formato do resultado | |
