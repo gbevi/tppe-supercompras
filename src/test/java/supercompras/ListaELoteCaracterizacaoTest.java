@@ -1,15 +1,11 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 import org.junit.Test;
 
@@ -19,8 +15,12 @@ import org.junit.Test;
  *
  * <p>Tudo é observado pelo contrato público ({@code receberLista}, {@code fecharRodada} e o que
  * os mercados recebem), nunca pelo campo público {@code listas}: assim a refatoração da frente B
- * pode encapsular o campo sem quebrar estes testes. Eles serão invertidos ou removidos quando a
- * RN-02 e a RN-03 forem implementadas (frente C).
+ * pode encapsular o campo sem quebrar estes testes.
+ *
+ * <p>A frente C (#8) removeu os que registravam defeitos da RN-02 e da RN-03, cada um no commit que
+ * implementou a regra; a especificação está em {@link ReceberListaTest} e {@link LoteDaRodadaTest}.
+ * Restam a soma do lote (comportamento já correto) e o mapa guardado por referência, que sai com
+ * a cópia defensiva da frente D (#9).
  */
 public class ListaELoteCaracterizacaoTest {
 
@@ -64,75 +64,6 @@ public class ListaELoteCaracterizacaoTest {
         assertEquals(Integer.valueOf(4), lote.get("ARR-0002"));
         assertEquals(Integer.valueOf(1), lote.get("CAF-0003"));
         assertEquals(List.of("ARR-0002", "CAF-0003", "LEI-0001"), new ArrayList<>(lote.keySet()));
-    }
-
-    @Test
-    public void loteEntregueAosMercadosEhUmTreeMap() {
-        MercadoFake fake = mercadoComPrecos();
-        List<Class<?>> tiposRecebidos = new ArrayList<>();
-        Mercado espiao = new Mercado() {
-            @Override
-            public String nome() {
-                return fake.nome();
-            }
-
-            @Override
-            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens)
-                    throws MercadoIndisponivelException {
-                tiposRecebidos.add(itens.getClass());
-                return fake.cotarPrecosUnitarios(itens);
-            }
-
-            @Override
-            public BigDecimal frete(Map<String, Integer> itens) throws MercadoIndisponivelException {
-                tiposRecebidos.add(itens.getClass());
-                return fake.frete(itens);
-            }
-
-            @Override
-            public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precos)
-                    throws MercadoIndisponivelException {
-                tiposRecebidos.add(itens.getClass());
-                return fake.comprar(itens, precos);
-            }
-        };
-        SistemaCompras sistema = new SistemaCompras(List.of(espiao), new RepositorioEmMemoria());
-
-        sistema.receberLista("ana", lista("LEI-0001", 2));
-        sistema.fecharRodada();
-
-        assertEquals("cotação, compra e frete recebem java.util.TreeMap",
-                List.of(TreeMap.class, TreeMap.class, TreeMap.class), tiposRecebidos);
-    }
-
-    @Test
-    public void mercadoConsegueAlterarOLoteRecebido() {
-        MercadoFake mercado = mercadoComPrecos().tentaAlterarLoteRecebido();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), new RepositorioEmMemoria());
-
-        sistema.receberLista("ana", lista("LEI-0001", 2));
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertTrue("o put no lote não lança UnsupportedOperationException", mercado.conseguiuAlterarLote());
-        assertFalse(mercado.loteRecebidoNaCotacao().containsKey(MercadoFake.SKU_INVASOR));
-        assertEquals("o SKU inserido na cotação chega à compra",
-                Integer.valueOf(999), mercado.loteRecebidoNaCompra().get(MercadoFake.SKU_INVASOR));
-        assertEquals(Integer.valueOf(999), mercado.loteRecebidoNoFrete().get(MercadoFake.SKU_INVASOR));
-        assertEquals("os pedidos vêm das listas, não do lote alterado",
-                lista("LEI-0001", 2), resultado.getPedidos().get(0).getItens());
-    }
-
-    @Test
-    public void alteracaoDoLoteFeitaPorUmMercadoChegaAosDemais() {
-        MercadoFake hostil = new MercadoFake("Hostil").precoPadrao("9.00").tentaAlterarLoteRecebido();
-        MercadoFake honesto = new MercadoFake("Honesto").precoPadrao("1.00");
-        SistemaCompras sistema = new SistemaCompras(List.of(hostil, honesto), new RepositorioEmMemoria());
-
-        sistema.receberLista("ana", lista("LEI-0001", 2));
-        sistema.fecharRodada();
-
-        assertEquals("o mesmo lote é compartilhado entre todos os mercados",
-                Integer.valueOf(999), honesto.loteRecebidoNaCotacao().get(MercadoFake.SKU_INVASOR));
     }
 
     // ---------- apoio ----------
