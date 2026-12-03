@@ -18,6 +18,8 @@ public class SistemaCompras {
 
     private static final String SKU_FORA_DO_FORMATO = "lista de compras rejeitada: SKU fora do formato exigido";
 
+    private static final String QUANTIDADE_INVALIDA = "lista de compras rejeitada: quantidade fora do intervalo de 1 a 999";
+
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
         this.repo = repo;
@@ -29,9 +31,13 @@ public class SistemaCompras {
         if (itens == null) {
             return;
         }
-        for (String sku : itens.keySet()) {
-            if (!SKU.matcher(sku).matches()) {
+        for (Map.Entry<String, Integer> item : itens.entrySet()) {
+            if (!SKU.matcher(item.getKey()).matches()) {
                 throw new EntradaInvalidaException(SKU_FORA_DO_FORMATO);
+            }
+            Integer quantidade = item.getValue();
+            if (quantidade == null || quantidade < 1 || quantidade > 999) {
+                throw new EntradaInvalidaException(QUANTIDADE_INVALIDA);
             }
         }
         listas.put(compradorId, new ListaDeCompras(compradorId, itens));
