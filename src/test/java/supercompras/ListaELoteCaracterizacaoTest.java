@@ -27,37 +27,6 @@ public class ListaELoteCaracterizacaoTest {
     // ---------- RN-02: lista de compras ----------
 
     @Test
-    public void listaNulaEhIgnoradaSemExcecaoESemLog() {
-        MercadoFake mercado = mercadoComPrecos();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), new RepositorioEmMemoria());
-
-        try (CapturaDeLog log = new CapturaDeLog()) {
-            sistema.receberLista("ana", null);
-            assertTrue("nenhum registro em java.util.logging", log.registros().isEmpty());
-        }
-        sistema.receberLista("bia", lista("LEI-0001", 2));
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals(1, resultado.getPedidos().size());
-        assertEquals("bia", resultado.getPedidos().get(0).getCompradorId());
-        assertEquals(lista("LEI-0001", 2), mercado.loteRecebidoNaCotacao());
-    }
-
-    @Test
-    public void listaNulaNaoApagaAListaAnteriorDoMesmoComprador() {
-        MercadoFake mercado = mercadoComPrecos();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), new RepositorioEmMemoria());
-
-        sistema.receberLista("ana", lista("LEI-0001", 2));
-        sistema.receberLista("ana", null);
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals(1, resultado.getPedidos().size());
-        assertEquals(lista("LEI-0001", 2), resultado.getPedidos().get(0).getItens());
-        assertEquals(lista("LEI-0001", 2), mercado.loteRecebidoNaCotacao());
-    }
-
-    @Test
     public void segundaListaDoMesmoCompradorSobrescreveAPrimeiraSemExcecao() {
         MercadoFake mercado = mercadoComPrecos();
         SistemaCompras sistema = new SistemaCompras(List.of(mercado), new RepositorioEmMemoria());

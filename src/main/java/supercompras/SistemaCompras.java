@@ -16,6 +16,8 @@ public class SistemaCompras {
 
     private static final Pattern SKU = Pattern.compile("[A-Z]{3}-[0-9]{4}");
 
+    private static final String TAMANHO_INVALIDO = "lista de compras rejeitada: a lista deve ter de 1 a 20 itens";
+
     private static final String SKU_FORA_DO_FORMATO = "lista de compras rejeitada: SKU fora do formato exigido";
 
     private static final String QUANTIDADE_INVALIDA = "lista de compras rejeitada: quantidade fora do intervalo de 1 a 999";
@@ -28,11 +30,12 @@ public class SistemaCompras {
     // recebe a lista de um comprador
     public void receberLista(String compradorId, Map<String, Integer> itens) {
         System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
-        if (itens == null) {
-            return;
+        if (itens == null || itens.isEmpty() || itens.size() > 20) {
+            throw new EntradaInvalidaException(TAMANHO_INVALIDO);
         }
         for (Map.Entry<String, Integer> item : itens.entrySet()) {
-            if (!SKU.matcher(item.getKey()).matches()) {
+            String sku = item.getKey();
+            if (sku == null || !SKU.matcher(sku).matches()) {
                 throw new EntradaInvalidaException(SKU_FORA_DO_FORMATO);
             }
             Integer quantidade = item.getValue();
