@@ -22,9 +22,9 @@ final class ListaDeCompras {
 
     private static final String TAMANHO_INVALIDO = "lista de compras rejeitada: a lista deve ter de 1 a 20 itens";
 
-    private static final String SKU_FORA_DO_FORMATO = "lista de compras rejeitada: SKU fora do formato exigido";
-
     private static final String LISTA_ILEGIVEL = "lista de compras rejeitada: não foi possível ler a lista";
+
+    private static final String SKU_FORA_DO_FORMATO = "lista de compras rejeitada: SKU fora do formato exigido";
 
     private static final String QUANTIDADE_INVALIDA = "lista de compras rejeitada: quantidade fora do intervalo de 1 a 999";
 
@@ -43,6 +43,17 @@ final class ListaDeCompras {
      * nem o comprador.
      */
     static ListaDeCompras validada(String compradorId, Map<String, Integer> itens) {
+        Map<String, Integer> copia = copiar(itens);
+        validar(copia);
+        return new ListaDeCompras(compradorId, copia);
+    }
+
+    /**
+     * Lê o mapa recebido uma única vez, só pelo {@code entrySet}: nunca consulta {@code size()},
+     * {@code get} nem {@code containsKey}, e lê cada chave e quantidade uma vez só. Para no 21º
+     * item, que já basta para rejeitar. Qualquer falha do mapa durante a leitura vira rejeição.
+     */
+    private static Map<String, Integer> copiar(Map<String, Integer> itens) {
         if (itens == null) {
             throw new EntradaInvalidaException(TAMANHO_INVALIDO);
         }
@@ -58,7 +69,15 @@ final class ListaDeCompras {
         } catch (RuntimeException falhaDoMapa) {
             throw new EntradaInvalidaException(LISTA_ILEGIVEL);
         }
-        if (lidos > MAXIMO_DE_ITENS || copia.size() < MINIMO_DE_ITENS) {
+        if (lidos > MAXIMO_DE_ITENS) {
+            throw new EntradaInvalidaException(TAMANHO_INVALIDO);
+        }
+        return copia;
+    }
+
+    /** Tamanho, SKU e quantidade, conferidos na cópia. */
+    private static void validar(Map<String, Integer> copia) {
+        if (copia.size() < MINIMO_DE_ITENS) {
             throw new EntradaInvalidaException(TAMANHO_INVALIDO);
         }
         for (Map.Entry<String, Integer> item : copia.entrySet()) {
@@ -69,7 +88,6 @@ final class ListaDeCompras {
                 throw new EntradaInvalidaException(QUANTIDADE_INVALIDA);
             }
         }
-        return new ListaDeCompras(compradorId, copia);
     }
 
     private static boolean skuValido(String sku) {
