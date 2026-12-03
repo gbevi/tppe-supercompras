@@ -8,8 +8,9 @@ import java.util.regex.Pattern;
  * Lista de compras de um comprador na rodada (RN-02).
  *
  * <p>Só nasce por {@link #validada}, que aplica as regras de tamanho, SKU e quantidade. Os campos
- * são finais e não há como trocá-los depois de construída. O mapa de itens é uma cópia do que o
- * chamador enviou: alterar o mapa original depois não muda a lista guardada.
+ * são finais e não há como trocá-los depois de construída. O mapa de itens é a cópia que foi
+ * validada: alterar o mapa original depois, ou um mapa que muda a cada leitura, não muda a lista
+ * guardada.
  */
 final class ListaDeCompras {
     private static final int MINIMO_DE_ITENS = 1;
@@ -33,14 +34,20 @@ final class ListaDeCompras {
     }
 
     /**
-     * Valida a lista pela RN-02. A {@link EntradaInvalidaException} traz um motivo genérico, que
-     * nunca repete o SKU nem o comprador.
+     * Valida a lista pela RN-02. O mapa recebido não é confiável: ele é copiado primeiro, e a
+     * validação e a lista guardada usam só a cópia, então o que foi validado é exatamente o que foi
+     * guardado. A {@link EntradaInvalidaException} traz um motivo genérico, que nunca repete o SKU
+     * nem o comprador.
      */
     static ListaDeCompras validada(String compradorId, Map<String, Integer> itens) {
-        if (itens == null || itens.size() < MINIMO_DE_ITENS || itens.size() > MAXIMO_DE_ITENS) {
+        if (itens == null) {
             throw new EntradaInvalidaException(TAMANHO_INVALIDO);
         }
-        for (Map.Entry<String, Integer> item : itens.entrySet()) {
+        Map<String, Integer> copia = new LinkedHashMap<>(itens);
+        if (copia.size() < MINIMO_DE_ITENS || copia.size() > MAXIMO_DE_ITENS) {
+            throw new EntradaInvalidaException(TAMANHO_INVALIDO);
+        }
+        for (Map.Entry<String, Integer> item : copia.entrySet()) {
             if (!skuValido(item.getKey())) {
                 throw new EntradaInvalidaException(SKU_FORA_DO_FORMATO);
             }
@@ -48,7 +55,7 @@ final class ListaDeCompras {
                 throw new EntradaInvalidaException(QUANTIDADE_INVALIDA);
             }
         }
-        return new ListaDeCompras(compradorId, new LinkedHashMap<>(itens));
+        return new ListaDeCompras(compradorId, copia);
     }
 
     private static boolean skuValido(String sku) {
