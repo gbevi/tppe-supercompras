@@ -43,7 +43,10 @@ final class ListaDeCompras {
         if (itens == null) {
             throw new EntradaInvalidaException(TAMANHO_INVALIDO);
         }
-        Map<String, Integer> copia = new LinkedHashMap<>(itens);
+        Map<String, Integer> copia = new LinkedHashMap<>();
+        for (Map.Entry<String, Integer> item : itens.entrySet()) {
+            copia.put(item.getKey(), item.getValue());
+        }
         if (copia.size() < MINIMO_DE_ITENS || copia.size() > MAXIMO_DE_ITENS) {
             throw new EntradaInvalidaException(TAMANHO_INVALIDO);
         }
