@@ -30,7 +30,7 @@ public class SistemaCompras {
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
         contador++;
-        Map<String, Integer> lote = agruparLote();
+        Map<String, Integer> lote = agruparLote().itens();
         // pede cotacao pra todo mundo
         Mercado vencedor = null;
         double melhorTotal = 999999999;
@@ -108,13 +108,7 @@ public class SistemaCompras {
     }
 
     // junta todas as listas: soma as quantidades por SKU, ordenado por SKU
-    private Map<String, Integer> agruparLote() {
-        Map<String, Integer> lote = new TreeMap<>();
-        for (ListaDeCompras lista : listas.values()) {
-            for (Map.Entry<String, Integer> item : lista.itens().entrySet()) {
-                lote.merge(item.getKey(), item.getValue(), Integer::sum);
-            }
-        }
-        return lote;
+    private Lote agruparLote() {
+        return Lote.agrupar(listas.values());
     }
 }
