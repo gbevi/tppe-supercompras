@@ -16,6 +16,8 @@ public class SistemaCompras {
 
     private static final Pattern SKU = Pattern.compile("[A-Z]{3}-[0-9]{4}");
 
+    private static final String SEGUNDA_LISTA = "lista de compras rejeitada: o comprador já enviou uma lista nesta rodada";
+
     private static final String TAMANHO_INVALIDO = "lista de compras rejeitada: a lista deve ter de 1 a 20 itens";
 
     private static final String SKU_FORA_DO_FORMATO = "lista de compras rejeitada: SKU fora do formato exigido";
@@ -30,6 +32,9 @@ public class SistemaCompras {
     // recebe a lista de um comprador
     public void receberLista(String compradorId, Map<String, Integer> itens) {
         System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
+        if (listas.containsKey(compradorId)) {
+            throw new EntradaInvalidaException(SEGUNDA_LISTA);
+        }
         if (itens == null || itens.isEmpty() || itens.size() > 20) {
             throw new EntradaInvalidaException(TAMANHO_INVALIDO);
         }

@@ -27,21 +27,6 @@ public class ListaELoteCaracterizacaoTest {
     // ---------- RN-02: lista de compras ----------
 
     @Test
-    public void segundaListaDoMesmoCompradorSobrescreveAPrimeiraSemExcecao() {
-        MercadoFake mercado = mercadoComPrecos();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), new RepositorioEmMemoria());
-
-        sistema.receberLista("ana", lista("LEI-0001", 2));
-        sistema.receberLista("ana", lista("ARR-0002", 5));
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals(1, resultado.getPedidos().size());
-        assertEquals(lista("ARR-0002", 5), resultado.getPedidos().get(0).getItens());
-        assertEquals("a primeira lista some do lote, não é somada",
-                lista("ARR-0002", 5), mercado.loteRecebidoNaCotacao());
-    }
-
-    @Test
     public void alterarOMapaDepoisDeReceberListaAlteraOLote() {
         MercadoFake mercado = mercadoComPrecos();
         SistemaCompras sistema = new SistemaCompras(List.of(mercado), new RepositorioEmMemoria());
