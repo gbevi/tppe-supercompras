@@ -10,7 +10,7 @@ import java.util.*;
 public class SistemaCompras {
     public List<Mercado> mercados;
     public PedidoRepositorio repo;
-    public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
     static int contador = 0;
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
