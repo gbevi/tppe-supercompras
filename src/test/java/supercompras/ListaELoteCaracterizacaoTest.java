@@ -19,30 +19,11 @@ import org.junit.Test;
  *
  * <p>A frente C (#8) removeu os que registravam defeitos da RN-02 e da RN-03, cada um no commit que
  * implementou a regra; a especificação está em {@link ReceberListaTest} e {@link LoteDaRodadaTest}.
- * Restam a soma do lote (comportamento já correto) e o mapa guardado por referência, que sai com
- * a cópia defensiva da frente D (#9).
+ * A frente D (#9) removeu o que registrava o mapa guardado por referência, no commit da cópia
+ * defensiva; o inverso está em {@link ReceberListaAtaqueTest}. Resta a soma do lote, comportamento
+ * já correto.
  */
 public class ListaELoteCaracterizacaoTest {
-
-    // ---------- RN-02: lista de compras ----------
-
-    @Test
-    public void alterarOMapaDepoisDeReceberListaAlteraOLote() {
-        MercadoFake mercado = mercadoComPrecos();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), new RepositorioEmMemoria());
-        Map<String, Integer> itens = lista("LEI-0001", 2);
-
-        sistema.receberLista("ana", itens);
-        itens.put("LEI-0001", 50);
-        itens.put("ARR-0002", 7);
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        Map<String, Integer> esperado = lista("ARR-0002", 7);
-        esperado.put("LEI-0001", 50);
-        assertEquals("o mapa foi guardado por referência, não copiado",
-                esperado, mercado.loteRecebidoNaCotacao());
-        assertEquals(esperado, resultado.getPedidos().get(0).getItens());
-    }
 
     // ---------- RN-03: lote ----------
 

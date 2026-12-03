@@ -1,5 +1,6 @@
 package supercompras;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -7,9 +8,8 @@ import java.util.regex.Pattern;
  * Lista de compras de um comprador na rodada (RN-02).
  *
  * <p>Só nasce por {@link #validada}, que aplica as regras de tamanho, SKU e quantidade. Os campos
- * são finais e não há como trocá-los depois de construída. O mapa de itens, porém, ainda é
- * guardado por referência, como no legado: a cópia defensiva ("o que foi validado é exatamente o
- * que foi guardado") é da frente D, e o lugar dela é aqui, antes de validar.
+ * são finais e não há como trocá-los depois de construída. O mapa de itens é uma cópia do que o
+ * chamador enviou: alterar o mapa original depois não muda a lista guardada.
  */
 final class ListaDeCompras {
     private static final int MINIMO_DE_ITENS = 1;
@@ -48,7 +48,7 @@ final class ListaDeCompras {
                 throw new EntradaInvalidaException(QUANTIDADE_INVALIDA);
             }
         }
-        return new ListaDeCompras(compradorId, itens);
+        return new ListaDeCompras(compradorId, new LinkedHashMap<>(itens));
     }
 
     private static boolean skuValido(String sku) {
