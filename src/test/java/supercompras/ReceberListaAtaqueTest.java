@@ -1,6 +1,7 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 import java.math.BigDecimal;
 import java.util.AbstractMap;
@@ -79,6 +80,31 @@ public class ReceberListaAtaqueTest {
         assertEquals("chave e quantidade são lidas uma vez e é essa leitura que é validada e guardada",
                 lista("LEI-0001", 2), mercado.loteRecebidoNaCotacao());
         assertEquals(lista("LEI-0001", 2), resultado.getPedidos().get(0).getItens());
+    }
+
+    // ---------- size() mentiroso ----------
+
+    @Test
+    public void mapaQueDeclaraMenosItensDoQueTemEhRejeitado() {
+        MapaComSizeMentiroso mentiroso = new MapaComSizeMentiroso(1, listaComItens(21));
+
+        assertThrows(EntradaInvalidaException.class, () -> sistema.receberLista("ana", mentiroso));
+        assertEquals("o tamanho validado é o da cópia; size() não é consultado", 0, mentiroso.chamadasDeSize);
+    }
+
+    @Test
+    public void mapaQueDeclaraOutroTamanhoEhAceitoPeloQueRealmenteTem() {
+        for (int declarado : new int[] {Integer.MAX_VALUE, 21, 0}) {
+            MercadoFake mercadoDaRodada = new MercadoFake("Mercado A").precoPadrao("1.00");
+            SistemaCompras novo = new SistemaCompras(List.of(mercadoDaRodada), new RepositorioEmMemoria());
+            MapaComSizeMentiroso mentiroso = new MapaComSizeMentiroso(declarado, lista("LEI-0001", 2));
+
+            novo.receberLista("ana", mentiroso);
+            novo.fecharRodada();
+
+            assertEquals("size() = " + declarado, lista("LEI-0001", 2), mercadoDaRodada.loteRecebidoNaCotacao());
+            assertEquals("size() = " + declarado + " não é consultado", 0, mentiroso.chamadasDeSize);
+        }
     }
 
     // ---------- mapas maliciosos ----------
@@ -162,7 +188,52 @@ public class ReceberListaAtaqueTest {
         }
     }
 
+    /**
+     * Entrega honestamente o conteúdo pelo {@code entrySet}, mas o {@code size()} (do mapa e do
+     * {@code entrySet}) devolve o tamanho declarado e conta quantas vezes foi consultado.
+     */
+    private static final class MapaComSizeMentiroso extends AbstractMap<String, Integer> {
+        private final int declarado;
+        private final Map<String, Integer> conteudo;
+        int chamadasDeSize;
+
+        MapaComSizeMentiroso(int declarado, Map<String, Integer> conteudo) {
+            this.declarado = declarado;
+            this.conteudo = conteudo;
+        }
+
+        @Override
+        public int size() {
+            chamadasDeSize++;
+            return declarado;
+        }
+
+        @Override
+        public Set<Entry<String, Integer>> entrySet() {
+            return new AbstractSet<>() {
+                @Override
+                public Iterator<Entry<String, Integer>> iterator() {
+                    return conteudo.entrySet().iterator();
+                }
+
+                @Override
+                public int size() {
+                    return MapaComSizeMentiroso.this.size();
+                }
+            };
+        }
+    }
+
     // ---------- apoio ----------
+
+    /** Lista com {@code n} itens de quantidade 1: LEI-0001, LEI-0002, ... */
+    private static Map<String, Integer> listaComItens(int n) {
+        Map<String, Integer> itens = new LinkedHashMap<>();
+        for (int i = 1; i <= n; i++) {
+            itens.put(String.format("LEI-%04d", i), 1);
+        }
+        return itens;
+    }
 
     /** Lista mutável com um item (LinkedHashMap, como um chamador comum faria). */
     private static Map<String, Integer> lista(String sku, Integer quantidade) {
