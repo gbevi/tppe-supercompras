@@ -189,6 +189,39 @@ public class ReceberListaAtaqueTest {
         }
     }
 
+    // ---------- atomicidade ----------
+
+    @Test(timeout = 2000)
+    public void rejeicaoEmQualquerPontoDaLeituraNaoDeixaRastro() {
+        Map<String, Integer> ultimoSkuInvalido = listaComItens(19);
+        ultimoSkuInvalido.put("lei-0020", 1);
+        Map<String, Integer> ultimaQuantidadeInvalida = listaComItens(19);
+        ultimaQuantidadeInvalida.put("LEI-0020", 1000);
+        Map<String, Map<String, Integer>> ataques = new LinkedHashMap<>();
+        ataques.put("size() mente para menos", new MapaComSizeMentiroso(1, listaComItens(21)));
+        ataques.put("entrySet sem fim", new MapaSemFim());
+        ataques.put("SKU inválido só no último item", ultimoSkuInvalido);
+        ataques.put("quantidade inválida só no último item", ultimaQuantidadeInvalida);
+        ataques.put("falha depois de 20 itens válidos", new MapaQueLanca(20, new IllegalStateException()));
+
+        for (Map.Entry<String, Map<String, Integer>> ataque : ataques.entrySet()) {
+            String caso = ataque.getKey();
+            MercadoFake mercadoDaRodada = new MercadoFake("Mercado A").precoPadrao("1.00");
+            SistemaCompras novo = new SistemaCompras(List.of(mercadoDaRodada), new RepositorioEmMemoria());
+            novo.receberLista("bia", lista("ARR-0002", 5));
+
+            assertThrows(caso, EntradaInvalidaException.class, () -> novo.receberLista("ana", ataque.getValue()));
+            novo.receberLista("ana", lista("CAF-0003", 1));
+            ResultadoRodada resultado = novo.fecharRodada();
+
+            Map<String, Integer> esperado = lista("ARR-0002", 5);
+            esperado.put("CAF-0003", 1);
+            assertEquals(caso + ": o comprador continua livre e nada da lista rejeitada chega ao lote",
+                    esperado, mercadoDaRodada.loteRecebidoNaCotacao());
+            assertEquals(caso, 2, resultado.getPedidos().size());
+        }
+    }
+
     // ---------- mapas maliciosos ----------
 
     /** Quantidade que o mapa malicioso entrega depois da primeira leitura: fora de 1 a 999. */
