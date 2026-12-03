@@ -129,6 +129,53 @@ public class ReceberListaTest {
         assertEquals(lista("ARR-0002", 5), mercado.loteRecebidoNaCotacao());
     }
 
+    // ---------- sem rastro ----------
+
+    @Test
+    public void listaRejeitadaNaoEntraNoLoteEOCompradorContinuaLivre() {
+        Map<String, Integer> metadeValida = lista("LEI-0001", 3);
+        metadeValida.put("lei-0002", 4);
+        sistema.receberLista("ana", lista("LEI-0001", 2));
+
+        assertThrows(EntradaInvalidaException.class, () -> sistema.receberLista("bia", metadeValida));
+        sistema.receberLista("bia", lista("ARR-0002", 5));
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        Map<String, Integer> esperado = lista("LEI-0001", 2);
+        esperado.put("ARR-0002", 5);
+        assertEquals("nada da lista rejeitada chega ao lote", esperado, mercado.loteRecebidoNaCotacao());
+        assertEquals(2, resultado.getPedidos().size());
+    }
+
+    @Test
+    public void cadaTipoDeRejeicaoDeixaOCompradorLivre() {
+        Map<String, Integer> chaveNula = lista("LEI-0001", 1);
+        chaveNula.put(null, 1);
+        List<Map<String, Integer>> invalidas = List.of(
+                lista("lei-0001", 1), lista("LEI-0001", 0), new LinkedHashMap<>(), listaComItens(21), chaveNula);
+
+        for (Map<String, Integer> invalida : invalidas) {
+            assertThrows(EntradaInvalidaException.class, () -> sistema.receberLista("ana", invalida));
+        }
+        assertThrows(EntradaInvalidaException.class, () -> sistema.receberLista("ana", null));
+        sistema.receberLista("ana", lista("ARR-0002", 5));
+        sistema.fecharRodada();
+
+        assertEquals(lista("ARR-0002", 5), mercado.loteRecebidoNaCotacao());
+    }
+
+    @Test
+    public void rejeicaoNaoApagaAListaJaAceitaDoMesmoComprador() {
+        sistema.receberLista("ana", lista("LEI-0001", 2));
+
+        assertThrows(EntradaInvalidaException.class, () -> sistema.receberLista("ana", null));
+        assertThrows(EntradaInvalidaException.class, () -> sistema.receberLista("ana", lista("lei-0001", 9)));
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals(lista("LEI-0001", 2), mercado.loteRecebidoNaCotacao());
+        assertEquals(lista("LEI-0001", 2), resultado.getPedidos().get(0).getItens());
+    }
+
     // ---------- apoio ----------
 
     /** Uma lista inválida enviada a um sistema novo lança {@link EntradaInvalidaException}. */
