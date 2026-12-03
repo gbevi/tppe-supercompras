@@ -1,13 +1,21 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
 
 import org.junit.Test;
+import org.junit.function.ThrowingRunnable;
 
 /**
  * RN-02: o que {@link SistemaCompras#receberLista} aceita e o que rejeita.
@@ -176,7 +184,71 @@ public class ReceberListaTest {
         assertEquals(lista("LEI-0001", 2), resultado.getPedidos().get(0).getItens());
     }
 
+    // ---------- mensagem e log da rejeição ----------
+
+    private static final String COMPRADOR = "comprador.secreto";
+    private static final String SKU_ATAQUE = "XSS-0001";
+    private static final String LINHA_FORJADA = "INFO: lista aceita";
+
+    @Test
+    public void rejeicaoTemMensagemGenericaEUmUnicoWarningEmUmaLinhaSemAEntradaBruta() {
+        Map<String, Integer> ataque = lista(SKU_ATAQUE + "\n" + LINHA_FORJADA, 1);
+
+        try (CapturaDeLog log = new CapturaDeLog()) {
+            EntradaInvalidaException rejeicao = assertThrows(EntradaInvalidaException.class,
+                    () -> sistema.receberLista(COMPRADOR, ataque));
+
+            assertFalse("mensagem sem o SKU", rejeicao.getMessage().contains(SKU_ATAQUE));
+            assertFalse("mensagem sem o comprador", rejeicao.getMessage().contains(COMPRADOR));
+            assertEquals("um único registro WARNING ou acima", 1, log.registrosNoMinimo(Level.WARNING).size());
+            assertTrue("registro em uma linha", log.todosEmUmaLinha());
+            assertTrue("log sem o SKU", log.nenhumContem(SKU_ATAQUE));
+            assertTrue("log sem a linha forjada", log.nenhumContem(LINHA_FORJADA));
+            assertTrue("log sem o comprador", log.nenhumContem(COMPRADOR));
+        }
+    }
+
+    @Test
+    public void cadaTipoDeRejeicaoGeraExatamenteUmWarning() {
+        Map<String, Integer> chaveNula = lista("LEI-0001", 1);
+        chaveNula.put(null, 1);
+        sistema.receberLista("ana", lista("LEI-0001", 1));
+        List<Map<String, Integer>> invalidas = Arrays.asList(
+                null, new LinkedHashMap<>(), listaComItens(21), chaveNula,
+                lista("lei-0001", 1), lista("LEI-0001", 0), lista("LEI-0001", null));
+
+        for (Map<String, Integer> invalida : invalidas) {
+            assertUmWarning(() -> sistema.receberLista("bia", invalida));
+        }
+        assertUmWarning(() -> sistema.receberLista("ana", lista("ARR-0002", 1)));
+    }
+
+    @Test
+    public void rejeicaoNaoEscreveAEntradaBrutaNaSaidaPadrao() {
+        ByteArrayOutputStream saida = new ByteArrayOutputStream();
+        PrintStream original = System.out;
+        System.setOut(new PrintStream(saida, true, StandardCharsets.UTF_8));
+        try {
+            assertThrows(EntradaInvalidaException.class,
+                    () -> sistema.receberLista(COMPRADOR, lista(SKU_ATAQUE + "\n", 1)));
+        } finally {
+            System.setOut(original);
+        }
+
+        String escrito = saida.toString(StandardCharsets.UTF_8);
+        assertFalse("System.out não é log e não pode vazar o SKU", escrito.contains(SKU_ATAQUE));
+        assertFalse("System.out não é log e não pode vazar o comprador", escrito.contains(COMPRADOR));
+    }
+
     // ---------- apoio ----------
+
+    /** A chamada é rejeitada e gera exatamente um registro WARNING ou acima. */
+    private static void assertUmWarning(ThrowingRunnable chamada) {
+        try (CapturaDeLog log = new CapturaDeLog()) {
+            assertThrows(EntradaInvalidaException.class, chamada);
+            assertEquals(1, log.registrosNoMinimo(Level.WARNING).size());
+        }
+    }
 
     /** Uma lista inválida enviada a um sistema novo lança {@link EntradaInvalidaException}. */
     private static void assertRejeitada(String caso, Map<String, Integer> itens) {
