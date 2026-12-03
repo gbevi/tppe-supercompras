@@ -2,6 +2,7 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.AbstractMap;
@@ -105,6 +106,16 @@ public class ReceberListaAtaqueTest {
             assertEquals("size() = " + declarado, lista("LEI-0001", 2), mercadoDaRodada.loteRecebidoNaCotacao());
             assertEquals("size() = " + declarado + " não é consultado", 0, mentiroso.chamadasDeSize);
         }
+    }
+
+    // ---------- entrySet sem fim ----------
+
+    @Test(timeout = 2000)
+    public void mapaSemFimEhRejeitadoSemLerMaisDoQueVinteEUmItens() {
+        MapaSemFim semFim = new MapaSemFim();
+
+        assertThrows(EntradaInvalidaException.class, () -> sistema.receberLista("ana", semFim));
+        assertTrue("a leitura para no 21º item; leu " + semFim.lidas, semFim.lidas <= 21);
     }
 
     // ---------- mapas maliciosos ----------
@@ -219,6 +230,41 @@ public class ReceberListaAtaqueTest {
                 @Override
                 public int size() {
                     return MapaComSizeMentiroso.this.size();
+                }
+            };
+        }
+    }
+
+    /**
+     * O iterador do {@code entrySet} nunca termina: entrega {@code LEI-0001=1} para sempre (a mesma
+     * chave, então uma cópia em {@code Map} nunca passa de um item) e conta quantas entregou. O
+     * {@code size()} diz que é um item só.
+     */
+    private static final class MapaSemFim extends AbstractMap<String, Integer> {
+        int lidas;
+
+        @Override
+        public Set<Entry<String, Integer>> entrySet() {
+            return new AbstractSet<>() {
+                @Override
+                public Iterator<Entry<String, Integer>> iterator() {
+                    return new Iterator<>() {
+                        @Override
+                        public boolean hasNext() {
+                            return true;
+                        }
+
+                        @Override
+                        public Entry<String, Integer> next() {
+                            lidas++;
+                            return new SimpleImmutableEntry<>("LEI-0001", 1);
+                        }
+                    };
+                }
+
+                @Override
+                public int size() {
+                    return 1;
                 }
             };
         }
