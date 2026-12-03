@@ -70,6 +70,40 @@ public class ReceberListaTest {
         assertRejeitada("quantidade nula", lista("LEI-0001", null));
     }
 
+    // ---------- tamanho e nulos ----------
+
+    @Test
+    public void listasComUmEVinteItensSaoAceitas() {
+        sistema.receberLista("ana", lista("LEI-0001", 1));
+        sistema.receberLista("bia", listaComItens(20));
+        sistema.fecharRodada();
+
+        assertEquals(20, mercado.loteRecebidoNaCotacao().size());
+        assertEquals(Integer.valueOf(2), mercado.loteRecebidoNaCotacao().get("LEI-0001"));
+    }
+
+    @Test
+    public void listaVaziaEhRejeitada() {
+        assertRejeitada("mapa vazio", new LinkedHashMap<>());
+    }
+
+    @Test
+    public void listaComVinteEUmItensEhRejeitada() {
+        assertRejeitada("21 itens", listaComItens(21));
+    }
+
+    @Test
+    public void listaNulaEhRejeitada() {
+        assertRejeitada("mapa nulo", null);
+    }
+
+    @Test
+    public void chaveNulaEhRejeitada() {
+        Map<String, Integer> itens = lista("LEI-0001", 1);
+        itens.put(null, 1);
+        assertRejeitada("chave nula", itens);
+    }
+
     // ---------- apoio ----------
 
     /** Uma lista inválida enviada a um sistema novo lança {@link EntradaInvalidaException}. */
@@ -77,6 +111,15 @@ public class ReceberListaTest {
         SistemaCompras novo = new SistemaCompras(
                 List.of(new MercadoFake("Mercado A").precoPadrao("1.00")), new RepositorioEmMemoria());
         assertThrows(caso, EntradaInvalidaException.class, () -> novo.receberLista("ana", itens));
+    }
+
+    /** Lista com {@code n} itens de quantidade 1: LEI-0001, LEI-0002, ... */
+    private static Map<String, Integer> listaComItens(int n) {
+        Map<String, Integer> itens = new LinkedHashMap<>();
+        for (int i = 1; i <= n; i++) {
+            itens.put(String.format("LEI-%04d", i), 1);
+        }
+        return itens;
     }
 
     /** Lista mutável com um item (LinkedHashMap, como um chamador comum faria). */
