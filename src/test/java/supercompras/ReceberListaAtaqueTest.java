@@ -7,11 +7,13 @@ import static org.junit.Assert.assertTrue;
 import java.math.BigDecimal;
 import java.util.AbstractMap;
 import java.util.AbstractSet;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import org.junit.Test;
 
@@ -106,6 +108,33 @@ public class ReceberListaAtaqueTest {
             assertEquals("size() = " + declarado, lista("LEI-0001", 2), mercadoDaRodada.loteRecebidoNaCotacao());
             assertEquals("size() = " + declarado + " não é consultado", 0, mentiroso.chamadasDeSize);
         }
+    }
+
+    // ---------- TreeMap ----------
+
+    @Test
+    public void treeMapQueLancaEmContainsKeyNullEhAceito() {
+        Map<String, Integer> itens = new TreeMap<>();
+        itens.put("LEI-0001", 2);
+        itens.put("ARR-0002", 1);
+        assertThrows("premissa: este TreeMap lança em containsKey(null)",
+                NullPointerException.class, () -> itens.containsKey(null));
+
+        sistema.receberLista("ana", itens);
+        sistema.fecharRodada();
+
+        Map<String, Integer> esperado = lista("ARR-0002", 1);
+        esperado.put("LEI-0001", 2);
+        assertEquals(esperado, mercado.loteRecebidoNaCotacao());
+    }
+
+    @Test
+    public void treeMapQueAceitaChaveNulaComChaveNulaEhRejeitadoComoEntradaInvalida() {
+        Map<String, Integer> itens = new TreeMap<>(Comparator.nullsFirst(Comparator.<String>naturalOrder()));
+        itens.put("LEI-0001", 2);
+        itens.put(null, 1);
+
+        assertThrows(EntradaInvalidaException.class, () -> sistema.receberLista("ana", itens));
     }
 
     // ---------- entrySet sem fim ----------
