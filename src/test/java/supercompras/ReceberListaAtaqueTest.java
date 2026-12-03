@@ -1,6 +1,7 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -8,12 +9,14 @@ import java.math.BigDecimal;
 import java.util.AbstractMap;
 import java.util.AbstractSet;
 import java.util.Comparator;
+import java.util.ConcurrentModificationException;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.logging.Level;
 
 import org.junit.Test;
 
@@ -145,6 +148,45 @@ public class ReceberListaAtaqueTest {
 
         assertThrows(EntradaInvalidaException.class, () -> sistema.receberLista("ana", semFim));
         assertTrue("a leitura para no 21º item; leu " + semFim.lidas, semFim.lidas <= 21);
+    }
+
+    // ---------- mapa que lança no meio da leitura ----------
+
+    private static final String SKU_ATAQUE = "XSS-0001";
+    private static final String LINHA_FORJADA = "INFO: lista aceita";
+
+    @Test
+    public void mapaQueLancaNoMeioDaLeituraEhRejeitadoComMensagemGenericaESemRastro() {
+        List<RuntimeException> falhas = List.of(
+                new ConcurrentModificationException("alterado por outra thread: " + SKU_ATAQUE),
+                new EntradaInvalidaException(SKU_ATAQUE + "\n" + LINHA_FORJADA),
+                new IllegalStateException(SKU_ATAQUE));
+
+        for (RuntimeException falha : falhas) {
+            MercadoFake mercadoDaRodada = new MercadoFake("Mercado A").precoPadrao("1.00");
+            SistemaCompras novo = new SistemaCompras(List.of(mercadoDaRodada), new RepositorioEmMemoria());
+            novo.receberLista("bia", lista("ARR-0002", 5));
+            String caso = falha.getClass().getSimpleName();
+
+            try (CapturaDeLog log = new CapturaDeLog()) {
+                EntradaInvalidaException rejeicao = assertThrows(caso, EntradaInvalidaException.class,
+                        () -> novo.receberLista("ana", new MapaQueLanca(2, falha)));
+
+                assertFalse(caso + ": mensagem sem a entrada", rejeicao.getMessage().contains(SKU_ATAQUE));
+                assertEquals(caso + ": um único WARNING", 1, log.registrosNoMinimo(Level.WARNING).size());
+                assertTrue(caso + ": log em uma linha", log.todosEmUmaLinha());
+                assertTrue(caso + ": log sem a entrada", log.nenhumContem(SKU_ATAQUE));
+                assertTrue(caso + ": log sem a linha forjada", log.nenhumContem(LINHA_FORJADA));
+            }
+            novo.receberLista("ana", lista("CAF-0003", 1));
+            ResultadoRodada resultado = novo.fecharRodada();
+
+            Map<String, Integer> esperado = lista("ARR-0002", 5);
+            esperado.put("CAF-0003", 1);
+            assertEquals(caso + ": nada do que foi lido antes da falha chega ao lote",
+                    esperado, mercadoDaRodada.loteRecebidoNaCotacao());
+            assertEquals(caso, 2, resultado.getPedidos().size());
+        }
     }
 
     // ---------- mapas maliciosos ----------
@@ -294,6 +336,46 @@ public class ReceberListaAtaqueTest {
                 @Override
                 public int size() {
                     return 1;
+                }
+            };
+        }
+    }
+
+    /** Entrega {@code validas} itens válidos (LEI-0001, LEI-0002, ...) e lança a falha no seguinte. */
+    private static final class MapaQueLanca extends AbstractMap<String, Integer> {
+        private final int validas;
+        private final RuntimeException falha;
+
+        MapaQueLanca(int validas, RuntimeException falha) {
+            this.validas = validas;
+            this.falha = falha;
+        }
+
+        @Override
+        public Set<Entry<String, Integer>> entrySet() {
+            return new AbstractSet<>() {
+                @Override
+                public Iterator<Entry<String, Integer>> iterator() {
+                    Iterator<Entry<String, Integer>> honesto = listaComItens(validas).entrySet().iterator();
+                    return new Iterator<>() {
+                        @Override
+                        public boolean hasNext() {
+                            return true;
+                        }
+
+                        @Override
+                        public Entry<String, Integer> next() {
+                            if (!honesto.hasNext()) {
+                                throw falha;
+                            }
+                            return honesto.next();
+                        }
+                    };
+                }
+
+                @Override
+                public int size() {
+                    return validas + 1;
                 }
             };
         }
