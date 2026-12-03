@@ -2,9 +2,14 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 
+import java.math.BigDecimal;
+import java.util.AbstractMap;
+import java.util.AbstractSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.Test;
 
@@ -47,6 +52,114 @@ public class ReceberListaAtaqueTest {
         sistema.fecharRodada();
 
         assertEquals(lista("LEI-0001", 2), mercado.loteRecebidoNaCotacao());
+    }
+
+    // ---------- mapa malicioso ----------
+
+    @Test
+    public void mapaQueMudaACadaIteracaoGuardaExatamenteOQueFoiValidado() {
+        MapaQueMudaACadaIteracao malicioso = new MapaQueMudaACadaIteracao();
+
+        sistema.receberLista("ana", malicioso);
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("o lote é a leitura que foi validada",
+                lista("LEI-0001", 2), mercado.loteRecebidoNaCotacao());
+        assertEquals(lista("LEI-0001", 2), resultado.getPedidos().get(0).getItens());
+        assertEquals("o subtotal não vem do get() mentiroso",
+                0, new BigDecimal("2.00").compareTo(resultado.getPedidos().get(0).getSubtotal()));
+        assertEquals("o mapa recebido é iterado uma única vez", 1, malicioso.iteracoes);
+    }
+
+    @Test
+    public void entradaQueMudaACadaLeituraGuardaExatamenteOQueFoiValidado() {
+        sistema.receberLista("ana", new MapaComEntradaQueMuda());
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("chave e quantidade são lidas uma vez e é essa leitura que é validada e guardada",
+                lista("LEI-0001", 2), mercado.loteRecebidoNaCotacao());
+        assertEquals(lista("LEI-0001", 2), resultado.getPedidos().get(0).getItens());
+    }
+
+    // ---------- mapas maliciosos ----------
+
+    /** Quantidade que o mapa malicioso entrega depois da primeira leitura: fora de 1 a 999. */
+    private static final int QUANTIDADE_ADULTERADA = 5000;
+
+    /** SKU que o mapa malicioso entrega depois da primeira leitura: fora do formato. */
+    private static final String SKU_ADULTERADO = "lei-0666";
+
+    /**
+     * Na primeira iteração do {@code entrySet} entrega uma lista válida; nas seguintes, uma
+     * adulterada. O {@code get} mente sempre: devolve uma quantidade inválida para qualquer SKU.
+     */
+    private static final class MapaQueMudaACadaIteracao extends AbstractMap<String, Integer> {
+        private final Map<String, Integer> honesta = lista("LEI-0001", 2);
+        private final Map<String, Integer> adulterada = lista("LEI-0001", QUANTIDADE_ADULTERADA);
+        int iteracoes;
+
+        MapaQueMudaACadaIteracao() {
+            adulterada.put(SKU_ADULTERADO, 1);
+        }
+
+        @Override
+        public Set<Entry<String, Integer>> entrySet() {
+            return new AbstractSet<>() {
+                @Override
+                public Iterator<Entry<String, Integer>> iterator() {
+                    iteracoes++;
+                    return (iteracoes == 1 ? honesta : adulterada).entrySet().iterator();
+                }
+
+                @Override
+                public int size() {
+                    return 1;
+                }
+            };
+        }
+
+        @Override
+        public Integer get(Object chave) {
+            return QUANTIDADE_ADULTERADA;
+        }
+    }
+
+    /** Uma entrada cujas chave e quantidade são válidas na primeira leitura e inválidas depois. */
+    private static final class MapaComEntradaQueMuda extends AbstractMap<String, Integer> {
+        private final Entry<String, Integer> entrada = new Entry<>() {
+            private int leiturasDaChave;
+            private int leiturasDaQuantidade;
+
+            @Override
+            public String getKey() {
+                return leiturasDaChave++ == 0 ? "LEI-0001" : SKU_ADULTERADO;
+            }
+
+            @Override
+            public Integer getValue() {
+                return leiturasDaQuantidade++ == 0 ? 2 : QUANTIDADE_ADULTERADA;
+            }
+
+            @Override
+            public Integer setValue(Integer valor) {
+                throw new UnsupportedOperationException();
+            }
+        };
+
+        @Override
+        public Set<Entry<String, Integer>> entrySet() {
+            return new AbstractSet<>() {
+                @Override
+                public Iterator<Entry<String, Integer>> iterator() {
+                    return List.of(entrada).iterator();
+                }
+
+                @Override
+                public int size() {
+                    return 1;
+                }
+            };
+        }
     }
 
     // ---------- apoio ----------
