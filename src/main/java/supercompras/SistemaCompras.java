@@ -2,6 +2,7 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * Compras coletivas de supermercado.
@@ -13,6 +14,10 @@ public class SistemaCompras {
     private final Map<String, ListaDeCompras> listas = new LinkedHashMap<>();
     static int contador = 0;
 
+    private static final Pattern SKU = Pattern.compile("[A-Z]{3}-[0-9]{4}");
+
+    private static final String SKU_FORA_DO_FORMATO = "lista de compras rejeitada: SKU fora do formato exigido";
+
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
         this.repo = repo;
@@ -23,6 +28,11 @@ public class SistemaCompras {
         System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
         if (itens == null) {
             return;
+        }
+        for (String sku : itens.keySet()) {
+            if (!SKU.matcher(sku).matches()) {
+                throw new EntradaInvalidaException(SKU_FORA_DO_FORMATO);
+            }
         }
         listas.put(compradorId, new ListaDeCompras(compradorId, itens));
     }
