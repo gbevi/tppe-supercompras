@@ -10,7 +10,7 @@ import java.util.*;
 public class SistemaCompras {
     public List<Mercado> mercados;
     public PedidoRepositorio repo;
-    private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final Map<String, ListaDeCompras> listas = new LinkedHashMap<>();
     static int contador = 0;
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
@@ -24,7 +24,7 @@ public class SistemaCompras {
         if (itens == null) {
             return;
         }
-        listas.put(compradorId, itens);
+        listas.put(compradorId, new ListaDeCompras(compradorId, itens));
     }
 
     // fecha a rodada: cota, compra e divide
@@ -76,8 +76,9 @@ public class SistemaCompras {
         }
         double totalLote = 0;
         // divide entre os compradores
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
+        for (ListaDeCompras lista : listas.values()) {
+            String c = lista.compradorId();
+            Map<String, Integer> l = lista.itens();
             Pedido p = new Pedido();
             p.setId(protocolo + "-" + c);
             p.setCompradorId(c);
@@ -109,8 +110,8 @@ public class SistemaCompras {
     // junta todas as listas: soma as quantidades por SKU, ordenado por SKU
     private Map<String, Integer> agruparLote() {
         Map<String, Integer> lote = new TreeMap<>();
-        for (Map<String, Integer> itens : listas.values()) {
-            for (Map.Entry<String, Integer> item : itens.entrySet()) {
+        for (ListaDeCompras lista : listas.values()) {
+            for (Map.Entry<String, Integer> item : lista.itens().entrySet()) {
                 lote.merge(item.getKey(), item.getValue(), Integer::sum);
             }
         }
