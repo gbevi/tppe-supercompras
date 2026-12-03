@@ -104,6 +104,31 @@ public class ReceberListaTest {
         assertRejeitada("chave nula", itens);
     }
 
+    // ---------- uma lista por comprador na rodada ----------
+
+    @Test
+    public void segundaListaDoMesmoCompradorNaRodadaEhRejeitada() {
+        sistema.receberLista("ana", lista("LEI-0001", 2));
+
+        assertThrows(EntradaInvalidaException.class, () -> sistema.receberLista("ana", lista("ARR-0002", 5)));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+        assertEquals("a primeira lista continua valendo", lista("LEI-0001", 2), mercado.loteRecebidoNaCotacao());
+        assertEquals(1, resultado.getPedidos().size());
+        assertEquals(lista("LEI-0001", 2), resultado.getPedidos().get(0).getItens());
+    }
+
+    @Test
+    public void compradorEnviaNovaListaNaRodadaSeguinte() {
+        sistema.receberLista("ana", lista("LEI-0001", 2));
+        sistema.fecharRodada();
+
+        sistema.receberLista("ana", lista("ARR-0002", 5));
+        sistema.fecharRodada();
+
+        assertEquals(lista("ARR-0002", 5), mercado.loteRecebidoNaCotacao());
+    }
+
     // ---------- apoio ----------
 
     /** Uma lista inválida enviada a um sistema novo lança {@link EntradaInvalidaException}. */
