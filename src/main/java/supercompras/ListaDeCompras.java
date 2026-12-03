@@ -1,5 +1,6 @@
 package supercompras;
 
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -23,6 +24,8 @@ final class ListaDeCompras {
 
     private static final String SKU_FORA_DO_FORMATO = "lista de compras rejeitada: SKU fora do formato exigido";
 
+    private static final String LISTA_ILEGIVEL = "lista de compras rejeitada: não foi possível ler a lista";
+
     private static final String QUANTIDADE_INVALIDA = "lista de compras rejeitada: quantidade fora do intervalo de 1 a 999";
 
     private final String compradorId;
@@ -45,13 +48,17 @@ final class ListaDeCompras {
         }
         Map<String, Integer> copia = new LinkedHashMap<>();
         int lidos = 0;
-        for (Map.Entry<String, Integer> item : itens.entrySet()) {
-            if (++lidos > MAXIMO_DE_ITENS) {
-                throw new EntradaInvalidaException(TAMANHO_INVALIDO);
+        try {
+            Iterator<Map.Entry<String, Integer>> leitura = itens.entrySet().iterator();
+            while (lidos <= MAXIMO_DE_ITENS && leitura.hasNext()) {
+                Map.Entry<String, Integer> item = leitura.next();
+                copia.put(item.getKey(), item.getValue());
+                lidos++;
             }
-            copia.put(item.getKey(), item.getValue());
+        } catch (RuntimeException falhaDoMapa) {
+            throw new EntradaInvalidaException(LISTA_ILEGIVEL);
         }
-        if (copia.size() < MINIMO_DE_ITENS || copia.size() > MAXIMO_DE_ITENS) {
+        if (lidos > MAXIMO_DE_ITENS || copia.size() < MINIMO_DE_ITENS) {
             throw new EntradaInvalidaException(TAMANHO_INVALIDO);
         }
         for (Map.Entry<String, Integer> item : copia.entrySet()) {
