@@ -43,6 +43,33 @@ public class ReceberListaTest {
         assertRejeitada("letras de largura total", lista("ＬＥＩ-0001", 1));
     }
 
+    // ---------- quantidade ----------
+
+    @Test
+    public void quantidadesNosLimitesSaoAceitas() {
+        sistema.receberLista("ana", lista("LEI-0001", 1));
+        sistema.receberLista("bia", lista("ARR-0002", 999));
+        sistema.fecharRodada();
+
+        Map<String, Integer> esperado = lista("LEI-0001", 1);
+        esperado.put("ARR-0002", 999);
+        assertEquals(esperado, mercado.loteRecebidoNaCotacao());
+    }
+
+    @Test
+    public void quantidadeForaDoIntervaloEhRejeitada() {
+        assertRejeitada("zero", lista("LEI-0001", 0));
+        assertRejeitada("mil", lista("LEI-0001", 1000));
+        assertRejeitada("negativa", lista("LEI-0001", -1));
+        assertRejeitada("menor inteiro", lista("LEI-0001", Integer.MIN_VALUE));
+        assertRejeitada("maior inteiro", lista("LEI-0001", Integer.MAX_VALUE));
+    }
+
+    @Test
+    public void quantidadeNulaEhRejeitada() {
+        assertRejeitada("quantidade nula", lista("LEI-0001", null));
+    }
+
     // ---------- apoio ----------
 
     /** Uma lista inválida enviada a um sistema novo lança {@link EntradaInvalidaException}. */
