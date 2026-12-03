@@ -3,7 +3,6 @@ package supercompras;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.logging.Logger;
-import java.util.regex.Pattern;
 
 /**
  * Compras coletivas de supermercado.
@@ -17,46 +16,29 @@ public class SistemaCompras {
 
     private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
 
-    private static final Pattern SKU = Pattern.compile("[A-Z]{3}-[0-9]{4}");
-
     private static final String SEGUNDA_LISTA = "lista de compras rejeitada: o comprador já enviou uma lista nesta rodada";
-
-    private static final String TAMANHO_INVALIDO = "lista de compras rejeitada: a lista deve ter de 1 a 20 itens";
-
-    private static final String SKU_FORA_DO_FORMATO = "lista de compras rejeitada: SKU fora do formato exigido";
-
-    private static final String QUANTIDADE_INVALIDA = "lista de compras rejeitada: quantidade fora do intervalo de 1 a 999";
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
         this.repo = repo;
     }
 
-    // recebe a lista de um comprador
+    // recebe a lista de um comprador; toda rejeição é registrada aqui, em um ponto só
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        if (listas.containsKey(compradorId)) {
-            throw rejeitar(SEGUNDA_LISTA);
+        try {
+            listas.put(compradorId, novaListaDaRodada(compradorId, itens));
+        } catch (EntradaInvalidaException rejeicao) {
+            LOGGER.warning(rejeicao.getMessage());
+            throw rejeicao;
         }
-        if (itens == null || itens.isEmpty() || itens.size() > 20) {
-            throw rejeitar(TAMANHO_INVALIDO);
-        }
-        for (Map.Entry<String, Integer> item : itens.entrySet()) {
-            String sku = item.getKey();
-            if (sku == null || !SKU.matcher(sku).matches()) {
-                throw rejeitar(SKU_FORA_DO_FORMATO);
-            }
-            Integer quantidade = item.getValue();
-            if (quantidade == null || quantidade < 1 || quantidade > 999) {
-                throw rejeitar(QUANTIDADE_INVALIDA);
-            }
-        }
-        listas.put(compradorId, new ListaDeCompras(compradorId, itens));
     }
 
-    /** Registra a rejeição em uma linha, sem a entrada bruta, e devolve a exceção para lançar. */
-    private static EntradaInvalidaException rejeitar(String motivo) {
-        LOGGER.warning(motivo);
-        return new EntradaInvalidaException(motivo);
+    /** Uma lista por comprador na rodada; o resto da RN-02 é de {@link ListaDeCompras}. */
+    private ListaDeCompras novaListaDaRodada(String compradorId, Map<String, Integer> itens) {
+        if (listas.containsKey(compradorId)) {
+            throw new EntradaInvalidaException(SEGUNDA_LISTA);
+        }
+        return ListaDeCompras.validada(compradorId, itens);
     }
 
     // fecha a rodada: cota, compra e divide
