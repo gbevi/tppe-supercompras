@@ -1,15 +1,16 @@
 package supercompras;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Map;
 import java.util.TreeMap;
 
 /**
  * Lote da rodada: as quantidades de todas as listas somadas por SKU, ordenadas por SKU (RN-03).
  *
- * <p>O campo é final e o lote só nasce por {@link #agrupar}. Os itens, porém, ainda são o próprio
- * {@code TreeMap} entregue aos mercados, que podem alterá-lo, como no legado: devolver uma visão
- * imutável muda comportamento observável e entra com a RN-03 (frente C), com teste vermelho antes.
+ * <p>O lote só nasce por {@link #agrupar} e é imutável: os itens são uma visão somente leitura de
+ * um {@code TreeMap} que ninguém mais referencia, então qualquer tentativa de alteração feita por
+ * um mercado lança {@code UnsupportedOperationException} e nada chega aos demais mercados.
  */
 final class Lote {
     private final Map<String, Integer> itens;
@@ -25,7 +26,7 @@ final class Lote {
                 itens.merge(item.getKey(), item.getValue(), Integer::sum);
             }
         }
-        return new Lote(itens);
+        return new Lote(Collections.unmodifiableMap(itens));
     }
 
     Map<String, Integer> itens() {
