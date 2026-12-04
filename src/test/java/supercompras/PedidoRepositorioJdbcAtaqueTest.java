@@ -9,13 +9,10 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.AbstractSet;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -262,7 +259,7 @@ public class PedidoRepositorioJdbcAtaqueTest {
         PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
 
         assertThrows(RuntimeException.class,
-                () -> repositorio.salvar(pedidoComMapaQueExplodeNoMeio()));
+                () -> repositorio.salvar(pedidoQueFalhaNoSegundoItem()));
 
         assertEquals(0, PedidoJdbcFixture.contarLinhas(conexao, "pedido"));
         assertEquals(0, PedidoJdbcFixture.contarLinhas(conexao, "pedido_item"));
@@ -274,53 +271,24 @@ public class PedidoRepositorioJdbcAtaqueTest {
         PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
 
         assertThrows(RuntimeException.class,
-                () -> repositorio.salvar(pedidoComMapaQueExplodeNoMeio()));
+                () -> repositorio.salvar(pedidoQueFalhaNoSegundoItem()));
 
         assertFalse(conexao.getAutoCommit());
     }
 
-    private static Pedido pedidoComMapaQueExplodeNoMeio() {
+    /**
+     * Pedido cujo segundo item tem quantidade nula: o {@code setInt} faz unboxing de {@code null}
+     * e lança {@link NullPointerException} depois de o pedido e o primeiro item já terem sido
+     * inseridos. É uma falha que não é {@code SQLException} no meio da transação.
+     */
+    private static Pedido pedidoQueFalhaNoSegundoItem() {
         Map<String, Integer> itens = new LinkedHashMap<>();
         itens.put("LEI-0001", 2);
-        itens.put("CAF-0042", 1);
+        itens.put("CAF-0042", null);
         Map<String, BigDecimal> valores = new LinkedHashMap<>();
         valores.put("LEI-0001", new BigDecimal("10.00"));
         valores.put("CAF-0042", new BigDecimal("20.00"));
-        Pedido modelo = PedidoJdbcFixture.pedido("P-1", "ana", "Mercado Bom", itens, valores);
-        Map<String, Integer> explosivo = new LinkedHashMap<>() {
-            @Override
-            public Set<Map.Entry<String, Integer>> entrySet() {
-                return new AbstractSet<>() {
-                    @Override
-                    public Iterator<Map.Entry<String, Integer>> iterator() {
-                        Iterator<Map.Entry<String, Integer>> original = itens.entrySet().iterator();
-                        return new Iterator<>() {
-                            private int entregues;
-
-                            @Override
-                            public boolean hasNext() {
-                                return original.hasNext();
-                            }
-
-                            @Override
-                            public Map.Entry<String, Integer> next() {
-                                if (entregues++ == 1) {
-                                    throw new IllegalStateException("mapa hostil");
-                                }
-                                return original.next();
-                            }
-                        };
-                    }
-
-                    @Override
-                    public int size() {
-                        return itens.size();
-                    }
-                };
-            }
-        };
-        return new Pedido(modelo.getId(), "ana", "Mercado Bom", modelo.getProtocolo(), explosivo,
-                modelo.getValoresPorSku(), modelo.getSubtotal(), modelo.getFrete(), modelo.getTotal());
+        return PedidoJdbcFixture.pedido("P-1", "ana", "Mercado Bom", itens, valores);
     }
 
     private List<LogRecord> capturarLogs() {
