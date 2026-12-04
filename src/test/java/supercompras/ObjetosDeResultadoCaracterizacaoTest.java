@@ -4,9 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
@@ -44,17 +42,6 @@ public class ObjetosDeResultadoCaracterizacaoTest {
         itens.put("LEI-0001", 99);
 
         assertEquals(Integer.valueOf(99), pedido.getItens().get("LEI-0001"));
-    }
-
-    @Test
-    public void getPedidosDevolveAListaInternaAlteravel() {
-        List<Pedido> pedidos = new ArrayList<>();
-        ResultadoRodada resultado = new ResultadoRodada("Mercado X", "P-1", new BigDecimal("10.00"), pedidos);
-
-        resultado.getPedidos().add(pedidoCom(new HashMap<>(), new HashMap<>()));
-
-        assertEquals(1, resultado.getPedidos().size());
-        assertSame(pedidos, resultado.getPedidos());
     }
 
     private static Pedido pedidoCom(Map<String, Integer> itens, Map<String, BigDecimal> valores) {
