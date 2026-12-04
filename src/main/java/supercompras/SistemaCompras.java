@@ -10,7 +10,7 @@ import java.util.*;
 public class SistemaCompras {
     public List<Mercado> mercados;
     public PedidoRepositorio repo;
-    public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final Map<String, ListaDeCompras> listas = new LinkedHashMap<>();
     static int contador = 0;
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
@@ -24,24 +24,13 @@ public class SistemaCompras {
         if (itens == null) {
             return;
         }
-        listas.put(compradorId, itens);
+        listas.put(compradorId, new ListaDeCompras(compradorId, itens));
     }
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
         contador++;
-        // junta todas as listas
-        Map<String, Integer> lote = new TreeMap<>();
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
-            for (String sku : l.keySet()) {
-                if (lote.containsKey(sku)) {
-                    lote.put(sku, lote.get(sku) + l.get(sku));
-                } else {
-                    lote.put(sku, l.get(sku));
-                }
-            }
-        }
+        Map<String, Integer> lote = agruparLote().itens();
         // pede cotacao pra todo mundo
         Mercado vencedor = null;
         double melhorTotal = 999999999;
@@ -87,8 +76,9 @@ public class SistemaCompras {
         }
         double totalLote = 0;
         // divide entre os compradores
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
+        for (ListaDeCompras lista : listas.values()) {
+            String c = lista.compradorId();
+            Map<String, Integer> l = lista.itens();
             Pedido p = new Pedido();
             p.setId(protocolo + "-" + c);
             p.setCompradorId(c);
@@ -115,5 +105,10 @@ public class SistemaCompras {
         r.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
         listas.clear();
         return r;
+    }
+
+    // junta todas as listas: soma as quantidades por SKU, ordenado por SKU
+    private Lote agruparLote() {
+        return Lote.agrupar(listas.values());
     }
 }
