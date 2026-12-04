@@ -1,5 +1,6 @@
 package supercompras;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
 import java.math.BigDecimal;
@@ -70,6 +71,23 @@ public class ObjetosDevolvidosImutaveisTest {
             assertThrows(UnsupportedOperationException.class,
                     () -> valores.entrySet().iterator().next().setValue(BigDecimal.ZERO));
         }
+    }
+
+    @Test
+    public void alterarOsMapasUsadosParaConstruirOPedidoNaoMudaOPedido() {
+        Map<String, Integer> itens = itens("LEI-0001", 2);
+        Map<String, BigDecimal> valores = new LinkedHashMap<>();
+        valores.put("LEI-0001", new BigDecimal("10.00"));
+        Pedido pedido = new Pedido("P-1-ana", "ana", "Mercado A", "P-1", itens, valores,
+                new BigDecimal("10.00"), new BigDecimal("5.00"), new BigDecimal("15.00"));
+
+        itens.put("LEI-0001", 99);
+        itens.put("HAC-9999", 1);
+        valores.put("LEI-0001", new BigDecimal("0.01"));
+        valores.put("HAC-9999", new BigDecimal("0.01"));
+
+        assertEquals(itens("LEI-0001", 2), pedido.getItens());
+        assertEquals(Map.of("LEI-0001", new BigDecimal("10.00")), pedido.getValoresPorSku());
     }
 
     private static Map<String, Integer> itens(String sku, int quantidade) {
