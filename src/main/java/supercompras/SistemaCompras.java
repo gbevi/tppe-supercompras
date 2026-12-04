@@ -23,7 +23,12 @@ public class SistemaCompras {
         this.repo = repo;
     }
 
-    // recebe a lista de um comprador; toda rejeição é registrada aqui, em um ponto só
+    /**
+     * Recebe a lista de um comprador. Este {@code catch} é o ponto único de log da rejeição: as
+     * validações chamadas aqui (a da lista, a da segunda lista e, quando entrar, a do comprador
+     * pela RN-01) só lançam {@link EntradaInvalidaException} com mensagem genérica e não registram
+     * nada, para que cada rejeição gere exatamente um WARNING.
+     */
     public void receberLista(String compradorId, Map<String, Integer> itens) {
         try {
             listas.put(compradorId, novaListaDaRodada(compradorId, itens));
