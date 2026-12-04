@@ -8,10 +8,9 @@ import java.util.*;
  * (código legado: funciona "na maioria dos casos")
  */
 public class SistemaCompras {
-    public List<Mercado> mercados;
-    public PedidoRepositorio repo;
+    private final List<Mercado> mercados;
+    private final PedidoRepositorio repo;
     private final Map<String, ListaDeCompras> listas = new LinkedHashMap<>();
-    static int contador = 0;
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
@@ -29,7 +28,6 @@ public class SistemaCompras {
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
-        contador++;
         Map<String, Integer> lote = agruparLote().itens();
         // pede cotacao pra todo mundo
         Mercado vencedor = null;
