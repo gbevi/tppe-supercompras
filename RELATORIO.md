@@ -93,6 +93,17 @@ classDiagram
 
 _`ListaDeCompras` e `Lote` são do M2 (PR #55). `Cotador`/`Cotacao` entram com o PR #60 (M3). As etapas de total (M4), rateio (M5) e compra/persistência (M6) são extraídas pelos respectivos donos._
 
+**Por área (antes → depois):**
+
+- **M1, comprador e logs:** _(a preencher pelo M1)_
+- **M2, lista e lote:** antes, as listas eram um `Map<String, Map<String, Integer>>` público dentro de `SistemaCompras` e o lote era um `TreeMap` somado em `fecharRodada`; depois, `ListaDeCompras` só nasce validada (RN-02) a partir de uma cópia do mapa recebido, e `Lote.agrupar` soma por SKU e entrega aos mercados um mapa imutável (RN-03).
+- **M3, cotação:** antes, a cotação era um laço com `catch (Throwable)` dentro de `fecharRodada`; depois, `Cotador` consulta cada mercado e valida a resposta, devolvendo uma `Cotacao` imutável com os preços copiados (RN-04).
+- **M4, total e desempate:** _(a preencher pelo M4)_
+- **M5, rateio e formato:** _(a preencher pelo M5)_
+- **M6, compra e encerramento:** _(a preencher pelo M6)_
+- **M7, persistência:** antes, `PedidoRepositorioJdbc` concatenava SQL, engolia `SQLException` com `printStackTrace` e não fechava recursos; depois, usa consultas parametrizadas, try-with-resources, uma transação por `salvar` com o autocommit restaurado e falhas como `PersistenciaException` (RN-11, RN-12).
+- **M8, objetos de resultado:** antes, `Pedido` tinha 9 setters e `ResultadoRodada` campos públicos, montados de fora por `fecharRodada`; depois, os dois são finais e imutáveis, nascem completos pelo construtor e copiam as coleções (RN-12), e a montagem de cada pedido está em `SistemaCompras.montarPedido`.
+
 ## 2. Code smells e refatorações
 
 | # | Resp. | Smell encontrado (nome do catálogo) | Onde estava | Refatoração aplicada (nome) | Teste que protegeu | Commit |
