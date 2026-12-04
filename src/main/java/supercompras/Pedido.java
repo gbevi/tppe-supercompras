@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Pedido de um comprador numa rodada. Imutável (RN-12): a classe é final, os campos são finais
@@ -30,8 +31,8 @@ public final class Pedido {
         this.compradorId = compradorId;
         this.mercado = mercado;
         this.protocolo = protocolo;
-        this.itens = Collections.unmodifiableMap(new LinkedHashMap<>(itens));
-        this.valoresPorSku = Collections.unmodifiableMap(new LinkedHashMap<>(valoresPorSku));
+        this.itens = Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(itens, "itens")));
+        this.valoresPorSku = Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(valoresPorSku, "valoresPorSku")));
         this.subtotal = subtotal;
         this.frete = frete;
         this.total = total;
