@@ -43,7 +43,7 @@ classDiagram
     PedidoRepositorio <|.. PedidoRepositorioJdbc
 ```
 
-**Depois.** `SistemaCompras` passa a orquestrar a rodada e delega cada etapa para quem é dono dela; `Pedido` e `ResultadoRodada` nascem completos pelo construtor e não mudam mais.
+**Depois (o que está na `main`).** `Pedido` e `ResultadoRodada` nascem completos pelo construtor e não mudam mais. `SistemaCompras` tem os campos encapsulados, delega a lista e o lote a `ListaDeCompras` e `Lote` e a montagem de cada pedido a `montarPedido`. A cotação, a escolha do vencedor, a compra, o frete e a gravação ainda estão em linha dentro de `fecharRodada`: cada etapa sai com o seu dono.
 
 ```mermaid
 classDiagram
@@ -63,10 +63,6 @@ classDiagram
         agrupar(listas)$ Lote
         itens()
     }
-    class Cotador {
-        cotarTodos(mercados, lote)
-    }
-    class Cotacao
     class Pedido {
         <<final>>
         -campos private final
@@ -81,8 +77,6 @@ classDiagram
     }
     SistemaCompras --> ListaDeCompras
     SistemaCompras ..> Lote
-    SistemaCompras ..> Cotador
-    Cotador ..> Cotacao
     SistemaCompras --> Mercado
     SistemaCompras --> PedidoRepositorio
     SistemaCompras ..> Pedido : construtor
@@ -91,7 +85,7 @@ classDiagram
     PedidoRepositorioJdbc ..> Pedido : construtor
 ```
 
-_`ListaDeCompras` e `Lote` são do M2 (PR #55). `Cotador`/`Cotacao` entram com o PR #60 (M3). As etapas de total (M4), rateio (M5) e compra/persistência (M6) são extraídas pelos respectivos donos._
+_`ListaDeCompras` e `Lote` são do M2 (PR #55). Ainda fora do diagrama porque não estão na `main`: `Cotador`/`Cotacao` (M3, PR #60, aberto). As etapas de total (M4), rateio (M5) e compra/persistência (M6) serão extraídas pelos respectivos donos, e o diagrama recebe cada classe quando ela entrar na `main`._
 
 ## 2. Code smells e refatorações
 
