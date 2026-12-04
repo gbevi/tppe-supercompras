@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Consulta mercados externos para produzir cotacoes de um lote.
@@ -16,19 +17,34 @@ final class Cotador {
         Map<String, Integer> loteImutavel = Collections.unmodifiableMap(new LinkedHashMap<>(lote));
         List<Cotacao> cotacoes = new ArrayList<>();
         for (Mercado mercado : mercados) {
-            try {
-                Map<String, BigDecimal> precos = mercado.cotarPrecosUnitarios(loteImutavel);
-                Map<String, BigDecimal> precosCopiados = new LinkedHashMap<>();
-                for (String sku : loteImutavel.keySet()) {
-                    if (precos.containsKey(sku)) {
-                        precosCopiados.put(sku, precos.get(sku));
-                    }
-                }
-                cotacoes.add(new Cotacao(mercado, mercado.nome(), precosCopiados, null));
-            } catch (Throwable t) {
-                System.out.println("erro no mercado " + mercado.nome());
-            }
+            cotar(mercado, loteImutavel).ifPresent(cotacoes::add);
         }
         return Collections.unmodifiableList(cotacoes);
+    }
+
+    Optional<Cotacao> cotar(Mercado mercado, Map<String, Integer> loteImutavel) {
+        try {
+            Map<String, BigDecimal> precosRetornados = mercado.cotarPrecosUnitarios(loteImutavel);
+            return validarCotacao(mercado, precosRetornados, loteImutavel);
+        } catch (Throwable t) {
+            System.out.println("erro no mercado " + mercado.nome());
+            return Optional.empty();
+        }
+    }
+
+    private Optional<Cotacao> validarCotacao(
+            Mercado mercado,
+            Map<String, BigDecimal> precosRetornados,
+            Map<String, Integer> loteImutavel) {
+        if (precosRetornados == null) {
+            return Optional.empty();
+        }
+        Map<String, BigDecimal> precosCopiados = new LinkedHashMap<>();
+        for (String sku : loteImutavel.keySet()) {
+            if (precosRetornados.containsKey(sku)) {
+                precosCopiados.put(sku, precosRetornados.get(sku));
+            }
+        }
+        return Optional.of(new Cotacao(mercado, mercado.nome(), precosCopiados, null));
     }
 }
