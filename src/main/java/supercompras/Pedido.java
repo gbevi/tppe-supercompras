@@ -1,6 +1,7 @@
 package supercompras;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.Map;
 
 public final class Pedido {
@@ -21,8 +22,8 @@ public final class Pedido {
         this.compradorId = compradorId;
         this.mercado = mercado;
         this.protocolo = protocolo;
-        this.itens = itens;
-        this.valoresPorSku = valoresPorSku;
+        this.itens = Collections.unmodifiableMap(itens);
+        this.valoresPorSku = Collections.unmodifiableMap(valoresPorSku);
         this.subtotal = subtotal;
         this.frete = frete;
         this.total = total;
