@@ -15,6 +15,23 @@ public class Pedido {
     private BigDecimal frete;
     private BigDecimal total;
 
+    public Pedido() {
+    }
+
+    public Pedido(String id, String compradorId, String mercado, String protocolo,
+                  Map<String, Integer> itens, Map<String, BigDecimal> valoresPorSku,
+                  BigDecimal subtotal, BigDecimal frete, BigDecimal total) {
+        this.id = id;
+        this.compradorId = compradorId;
+        this.mercado = mercado;
+        this.protocolo = protocolo;
+        this.itens = itens;
+        this.valoresPorSku = valoresPorSku;
+        this.subtotal = subtotal;
+        this.frete = frete;
+        this.total = total;
+    }
+
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
     public String getCompradorId() { return compradorId; }
