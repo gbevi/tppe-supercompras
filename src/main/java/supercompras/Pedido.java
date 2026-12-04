@@ -5,6 +5,13 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * Pedido de um comprador numa rodada. Imutável (RN-12): a classe é final, os campos são finais
+ * e os mapas são copiados na construção e devolvidos como não modificáveis.
+ *
+ * <p>A cópia usa {@code new LinkedHashMap<>(...)} e não {@code Map.copyOf}, porque um pedido
+ * lido do banco pode ter valor nulo num item, e {@code Map.copyOf} rejeita nulos.
+ */
 public final class Pedido {
     private final String id;
     private final String compradorId;
