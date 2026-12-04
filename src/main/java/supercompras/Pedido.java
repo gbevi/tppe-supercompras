@@ -31,8 +31,8 @@ public final class Pedido {
         this.compradorId = compradorId;
         this.mercado = mercado;
         this.protocolo = protocolo;
-        this.itens = Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(itens, "itens")));
-        this.valoresPorSku = Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(valoresPorSku, "valoresPorSku")));
+        this.itens = copiaNaoModificavel(itens, "itens");
+        this.valoresPorSku = copiaNaoModificavel(valoresPorSku, "valoresPorSku");
         this.subtotal = subtotal;
         this.frete = frete;
         this.total = total;
@@ -47,4 +47,9 @@ public final class Pedido {
     public BigDecimal getSubtotal() { return subtotal; }
     public BigDecimal getFrete() { return frete; }
     public BigDecimal getTotal() { return total; }
+
+    // cópia defensiva: quem passou o mapa não consegue mais alterar o pedido, e quem lê não altera a cópia
+    private static <V> Map<String, V> copiaNaoModificavel(Map<String, V> mapa, String nome) {
+        return Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(mapa, nome)));
+    }
 }
