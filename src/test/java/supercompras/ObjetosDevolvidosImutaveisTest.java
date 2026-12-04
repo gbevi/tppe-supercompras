@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,6 +90,27 @@ public class ObjetosDevolvidosImutaveisTest {
 
         assertEquals(itens("LEI-0001", 2), pedido.getItens());
         assertEquals(Map.of("LEI-0001", new BigDecimal("10.00")), pedido.getValoresPorSku());
+    }
+
+    @Test
+    public void pedidosDevolvidosPelaBuscaNoBancoNaoPodemSerAlterados() throws SQLException {
+        try (Connection conexao = PedidoJdbcFixture.novaConexaoH2()) {
+            PedidoRepositorio repo = new PedidoRepositorioJdbc(conexao);
+            SistemaCompras sistema = new SistemaCompras(
+                    List.of(new MercadoFake("Mercado A").preco("LEI-0001", "5.00")), repo);
+            sistema.receberLista("ana", itens("LEI-0001", 2));
+            sistema.fecharRodada();
+
+            List<Pedido> pedidos = repo.buscarPorComprador("ana");
+            Pedido pedido = pedidos.get(0);
+
+            assertThrows(UnsupportedOperationException.class, () -> pedidos.add(pedido));
+            assertThrows(UnsupportedOperationException.class, pedidos::clear);
+            assertThrows(UnsupportedOperationException.class,
+                    () -> pedido.getItens().put("LEI-0001", 999));
+            assertThrows(UnsupportedOperationException.class,
+                    () -> pedido.getValoresPorSku().put("LEI-0001", BigDecimal.ZERO));
+        }
     }
 
     private static Map<String, Integer> itens(String sku, int quantidade) {
