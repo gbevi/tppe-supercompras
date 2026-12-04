@@ -2,6 +2,7 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.logging.Logger;
 
 /**
  * Compras coletivas de supermercado.
@@ -10,38 +11,45 @@ import java.util.*;
 public class SistemaCompras {
     public List<Mercado> mercados;
     public PedidoRepositorio repo;
-    public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final Map<String, ListaDeCompras> listas = new LinkedHashMap<>();
     static int contador = 0;
+
+    private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
+
+    private static final String SEGUNDA_LISTA = "lista de compras rejeitada: o comprador já enviou uma lista nesta rodada";
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
         this.repo = repo;
     }
 
-    // recebe a lista de um comprador
+    /**
+     * Recebe a lista de um comprador. Este {@code catch} é o ponto único de log da rejeição: as
+     * validações chamadas aqui (a da lista, a da segunda lista e, quando entrar, a do comprador
+     * pela RN-01) só lançam {@link EntradaInvalidaException} com mensagem genérica e não registram
+     * nada, para que cada rejeição gere exatamente um WARNING.
+     */
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
-        if (itens == null) {
-            return;
+        try {
+            listas.put(compradorId, novaListaDaRodada(compradorId, itens));
+        } catch (EntradaInvalidaException rejeicao) {
+            LOGGER.warning(rejeicao.getMessage());
+            throw rejeicao;
         }
-        listas.put(compradorId, itens);
+    }
+
+    /** Uma lista por comprador na rodada; o resto da RN-02 é de {@link ListaDeCompras}. */
+    private ListaDeCompras novaListaDaRodada(String compradorId, Map<String, Integer> itens) {
+        if (listas.containsKey(compradorId)) {
+            throw new EntradaInvalidaException(SEGUNDA_LISTA);
+        }
+        return ListaDeCompras.validada(compradorId, itens);
     }
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
         contador++;
-        // junta todas as listas
-        Map<String, Integer> lote = new TreeMap<>();
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
-            for (String sku : l.keySet()) {
-                if (lote.containsKey(sku)) {
-                    lote.put(sku, lote.get(sku) + l.get(sku));
-                } else {
-                    lote.put(sku, l.get(sku));
-                }
-            }
-        }
+        Map<String, Integer> lote = agruparLote().itens();
         // pede cotacao pra todo mundo
         Cotador cotador = new Cotador();
         List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
@@ -83,8 +91,9 @@ public class SistemaCompras {
         }
         double totalLote = 0;
         // divide entre os compradores
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
+        for (ListaDeCompras lista : listas.values()) {
+            String c = lista.compradorId();
+            Map<String, Integer> l = lista.itens();
             Pedido p = new Pedido();
             p.setId(protocolo + "-" + c);
             p.setCompradorId(c);
@@ -111,5 +120,10 @@ public class SistemaCompras {
         r.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
         listas.clear();
         return r;
+    }
+
+    // junta todas as listas: soma as quantidades por SKU, ordenado por SKU
+    private Lote agruparLote() {
+        return Lote.agrupar(listas.values());
     }
 }
