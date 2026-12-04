@@ -18,8 +18,12 @@ import org.junit.Test;
  * públicos, e estes testes continuam verdes.
  *
  * <p>Os valores com escala 1 ({@code 17.5} em vez de {@code 17.50}) e o frete dividido em partes
- * iguais são defeitos do legado (RN-07, RN-09): estes testes serão invertidos por quem
- * implementar essas regras.
+ * iguais são defeitos do legado (RN-05, RN-07, RN-09): estes testes serão invertidos por quem
+ * implementar essas regras, nas issues #18 (RN-05) e #23 (RN-07 e RN-09).
+ *
+ * <p>{@link #cadaPedidoDevolvidoEhOMesmoObjetoEntregueAoRepositorio} fixa a identidade do
+ * objeto, não uma regra: se a persistência (M6) passar a salvar outra instância do pedido, ele
+ * pode ser apagado, porque o pedido continua imutável.
  */
 public class ResultadoDaRodadaCaracterizacaoTest {
 
