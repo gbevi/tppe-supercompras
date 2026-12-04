@@ -4,32 +4,31 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
 import java.math.BigDecimal;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.junit.Test;
 
 /**
- * Testes de caracterizacao do comportamento LEGADO na cotacao (RN-04).
+ * Testes de caracterização do comportamento LEGADO na cotação (RN-04).
  *
- * Registram o que o sistema faz HOJE (mesmo incorreto) para formar a rede
- * de seguranca antes da refatoracao (#12). Serao substituidos na frente C (#13).
+ * <p>Registram o que o sistema faz HOJE (mesmo incorreto) para formar a rede
+ * de segurança antes da refatoração (#12). Serão substituídos na frente C (#13).
  */
 public class CotacaoCaracterizacaoTest {
 
     @Test
-    public void catchThrowableEngoleAteErrorDaJvm() {
+    public void errorDoMercadoNaoDerrubaARodadaEOutroMercadoVence() {
         MercadoFake comError = new MercadoFake("A")
-                .falhaAoCotar(new AssertionError("erro grave da JVM"));
+                .falhaAoCotar(new StackOverflowError("erro grave simulado da JVM"));
         MercadoFake valido = new MercadoFake("B")
                 .preco("LEI-0001", "5.00")
                 .frete("2.00")
                 .protocolo("P-B");
 
-        SistemaCompras sistema = new SistemaCompras(List.of(comError, valido), repositorioVazio());
+        SistemaCompras sistema = new SistemaCompras(List.of(comError, valido), new RepositorioEmMemoria());
         sistema.receberLista("ana", Map.of("LEI-0001", 2));
 
-        // Legado engole Error no catch (Throwable) e segue para o proximo mercado
+        // Legado engole Error durante a cotação e segue para o próximo mercado
         ResultadoRodada resultado = sistema.fecharRodada();
 
         assertEquals("B", resultado.getMercadoVencedor());
@@ -50,10 +49,10 @@ public class CotacaoCaracterizacaoTest {
                 .frete("0.00")
                 .protocolo("P-OK");
 
-        SistemaCompras sistema = new SistemaCompras(List.of(semArroz, completo), repositorioVazio());
+        SistemaCompras sistema = new SistemaCompras(List.of(semArroz, completo), new RepositorioEmMemoria());
         sistema.receberLista("ana", Map.of("LEI-0001", 2, "ARR-0001", 1));
 
-        // O legado escolhe SemArroz, chega a chamar comprar() nele e so quebra
+        // O legado escolhe SemArroz, chega a chamar comprar() nele e só quebra
         // depois no rateio ao chamar melhorPrecos.get("ARR-0001").doubleValue()
         assertThrows(NullPointerException.class, sistema::fecharRodada);
 
@@ -68,16 +67,16 @@ public class CotacaoCaracterizacaoTest {
                 .preco("LEI-0001", "5.00")
                 .frete("100.00")
                 .protocolo("P-CARO");
-        // Itens um pouco mais caros (6.00), frete gratis -> total real 6.00
+        // Itens um pouco mais caros (6.00), frete grátis -> total real 6.00
         MercadoFake freteGratis = new MercadoFake("FreteGratis")
                 .preco("LEI-0001", "6.00")
                 .frete("0.00")
                 .protocolo("P-GRATIS");
 
-        SistemaCompras sistema = new SistemaCompras(List.of(freteCaro, freteGratis), repositorioVazio());
+        SistemaCompras sistema = new SistemaCompras(List.of(freteCaro, freteGratis), new RepositorioEmMemoria());
         sistema.receberLista("ana", Map.of("LEI-0001", 1));
 
-        // Legado ignora o frete na comparacao e so chama frete() do vencedor apos comprar
+        // Legado ignora o frete na comparação e só chama frete() do vencedor após comprar
         ResultadoRodada resultado = sistema.fecharRodada();
 
         assertEquals("FreteCaro", resultado.getMercadoVencedor());
@@ -115,24 +114,11 @@ public class CotacaoCaracterizacaoTest {
                 .frete("1.00")
                 .protocolo("P-OK");
 
-        SistemaCompras sistema = new SistemaCompras(List.of(nomeExplosivo, valido), repositorioVazio());
+        SistemaCompras sistema = new SistemaCompras(List.of(nomeExplosivo, valido), new RepositorioEmMemoria());
         sistema.receberLista("ana", Map.of("LEI-0001", 1));
 
-        // O catch (Throwable) chama m.nome() para imprimir o erro e a excecao escapa
+        // O catch (Throwable) chama m.nome() para imprimir o erro e a exceção escapa
         assertThrows(IllegalStateException.class, sistema::fecharRodada);
         assertEquals(0, valido.chamadasCotar());
-    }
-
-    private static PedidoRepositorio repositorioVazio() {
-        return new PedidoRepositorio() {
-            @Override
-            public void salvar(Pedido pedido) {
-            }
-
-            @Override
-            public List<Pedido> buscarPorComprador(String compradorId) {
-                return Collections.emptyList();
-            }
-        };
     }
 }
