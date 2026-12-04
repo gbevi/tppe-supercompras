@@ -73,7 +73,7 @@ public class SistemaCompras {
         }
         Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
         Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
-        
+
         // compra
         String protocolo = null;
         try {
