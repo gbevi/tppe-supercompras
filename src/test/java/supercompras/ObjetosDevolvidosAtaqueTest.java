@@ -91,6 +91,22 @@ public class ObjetosDevolvidosAtaqueTest {
         assertEquals(List.of(pedido), construido.getPedidos());
     }
 
+    @Test
+    public void pedidoSemMapaDeItensOuDeValoresFalhaNaConstrucaoDizendoQualFalta() {
+        NullPointerException semItens = assertThrows(NullPointerException.class,
+                () -> pedidoCom(null, Map.of()));
+        NullPointerException semValores = assertThrows(NullPointerException.class,
+                () -> pedidoCom(Map.of(), null));
+
+        assertEquals("itens", semItens.getMessage());
+        assertEquals("valoresPorSku", semValores.getMessage());
+    }
+
+    private static Pedido pedidoCom(Map<String, Integer> itens, Map<String, BigDecimal> valores) {
+        return new Pedido("P-1-ana", "ana", "Mercado A", "P-1", itens, valores,
+                new BigDecimal("10.00"), new BigDecimal("5.00"), new BigDecimal("15.00"));
+    }
+
     private static void removerPeloIterador(Iterator<?> iterador) {
         iterador.next();
         iterador.remove();
