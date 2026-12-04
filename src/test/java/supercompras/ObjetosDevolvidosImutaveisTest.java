@@ -2,6 +2,7 @@ package supercompras;
 
 import static org.junit.Assert.assertThrows;
 
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,37 @@ public class ObjetosDevolvidosImutaveisTest {
         assertThrows(UnsupportedOperationException.class, () -> pedidos.remove(0));
         assertThrows(UnsupportedOperationException.class, () -> pedidos.set(0, primeiro));
         assertThrows(UnsupportedOperationException.class, pedidos::clear);
+    }
+
+    @Test
+    public void itensDoPedidoDevolvidoNaoPodemSerAlterados() {
+        for (Pedido pedido : resultado.getPedidos()) {
+            Map<String, Integer> itens = pedido.getItens();
+            String sku = itens.keySet().iterator().next();
+
+            assertThrows(UnsupportedOperationException.class, () -> itens.put("HAC-9999", 1));
+            assertThrows(UnsupportedOperationException.class, () -> itens.put(sku, 999));
+            assertThrows(UnsupportedOperationException.class, () -> itens.remove(sku));
+            assertThrows(UnsupportedOperationException.class, itens::clear);
+            assertThrows(UnsupportedOperationException.class,
+                    () -> itens.entrySet().iterator().next().setValue(999));
+        }
+    }
+
+    @Test
+    public void valoresPorSkuDoPedidoDevolvidoNaoPodemSerAlterados() {
+        for (Pedido pedido : resultado.getPedidos()) {
+            Map<String, BigDecimal> valores = pedido.getValoresPorSku();
+            String sku = valores.keySet().iterator().next();
+
+            assertThrows(UnsupportedOperationException.class,
+                    () -> valores.put("HAC-9999", BigDecimal.ONE));
+            assertThrows(UnsupportedOperationException.class, () -> valores.put(sku, BigDecimal.ZERO));
+            assertThrows(UnsupportedOperationException.class, () -> valores.remove(sku));
+            assertThrows(UnsupportedOperationException.class, valores::clear);
+            assertThrows(UnsupportedOperationException.class,
+                    () -> valores.entrySet().iterator().next().setValue(BigDecimal.ZERO));
+        }
     }
 
     private static Map<String, Integer> itens(String sku, int quantidade) {

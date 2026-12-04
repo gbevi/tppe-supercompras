@@ -1,7 +1,6 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertSame;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -20,18 +19,6 @@ import org.junit.Test;
  * {@link ResultadoDaRodadaCaracterizacaoTest}.
  */
 public class ObjetosDeResultadoCaracterizacaoTest {
-
-    @Test
-    public void getItensEGetValoresPorSkuDevolvemOMapaInternoAlteravel() {
-        Pedido pedido = pedidoCom(new HashMap<>(), new HashMap<>());
-
-        pedido.getItens().put("LEI-0001", 2);
-        pedido.getValoresPorSku().put("LEI-0001", new BigDecimal("10.00"));
-
-        assertEquals(Integer.valueOf(2), pedido.getItens().get("LEI-0001"));
-        assertEquals(new BigDecimal("10.00"), pedido.getValoresPorSku().get("LEI-0001"));
-        assertSame(pedido.getItens(), pedido.getItens());
-    }
 
     @Test
     public void alterarOMapaPassadoAoConstrutorAlteraOPedido() {
