@@ -2,6 +2,7 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.logging.Logger;
 
 /**
  * Compras coletivas de supermercado.
@@ -12,18 +13,36 @@ public class SistemaCompras {
     private final PedidoRepositorio repo;
     private final Map<String, ListaDeCompras> listas = new LinkedHashMap<>();
 
+    private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
+
+    private static final String SEGUNDA_LISTA = "lista de compras rejeitada: o comprador já enviou uma lista nesta rodada";
+
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
         this.repo = repo;
     }
 
-    // recebe a lista de um comprador
+    /**
+     * Recebe a lista de um comprador. Este {@code catch} é o ponto único de log da rejeição: as
+     * validações chamadas aqui (a da lista, a da segunda lista e, quando entrar, a do comprador
+     * pela RN-01) só lançam {@link EntradaInvalidaException} com mensagem genérica e não registram
+     * nada, para que cada rejeição gere exatamente um WARNING.
+     */
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
-        if (itens == null) {
-            return;
+        try {
+            listas.put(compradorId, novaListaDaRodada(compradorId, itens));
+        } catch (EntradaInvalidaException rejeicao) {
+            LOGGER.warning(rejeicao.getMessage());
+            throw rejeicao;
         }
-        listas.put(compradorId, new ListaDeCompras(compradorId, itens));
+    }
+
+    /** Uma lista por comprador na rodada; o resto da RN-02 é de {@link ListaDeCompras}. */
+    private ListaDeCompras novaListaDaRodada(String compradorId, Map<String, Integer> itens) {
+        if (listas.containsKey(compradorId)) {
+            throw new EntradaInvalidaException(SEGUNDA_LISTA);
+        }
+        return ListaDeCompras.validada(compradorId, itens);
     }
 
     // fecha a rodada: cota, compra e divide
