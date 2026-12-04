@@ -223,6 +223,24 @@ public class ReceberListaTest {
         assertUmWarning(() -> sistema.receberLista("ana", lista("ARR-0002", 1)));
     }
 
+    /**
+     * Fora do contrato de propósito: fixa que a validação da lista só lança e deixa o log para o
+     * {@code catch} de {@code receberLista}, o ponto único (a validação do comprador segue o mesmo
+     * acordo).
+     */
+    @Test
+    public void validacaoDaListaSoLancaENaoRegistraLog() {
+        List<Map<String, Integer>> invalidas = Arrays.asList(
+                null, new LinkedHashMap<>(), lista("lei-0001", 1), lista("LEI-0001", 0));
+
+        try (CapturaDeLog log = new CapturaDeLog()) {
+            for (Map<String, Integer> invalida : invalidas) {
+                assertThrows(EntradaInvalidaException.class, () -> ListaDeCompras.validada(COMPRADOR, invalida));
+            }
+            assertEquals("quem registra é receberLista", 0, log.registros().size());
+        }
+    }
+
     @Test
     public void rejeicaoNaoEscreveAEntradaBrutaNaSaidaPadrao() {
         ByteArrayOutputStream saida = new ByteArrayOutputStream();
