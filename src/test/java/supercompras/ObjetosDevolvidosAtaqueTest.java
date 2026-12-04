@@ -1,7 +1,9 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -100,6 +102,19 @@ public class ObjetosDevolvidosAtaqueTest {
 
         assertEquals("itens", semItens.getMessage());
         assertEquals("valoresPorSku", semValores.getMessage());
+    }
+
+    @Test
+    public void pedidoAceitaValorNuloComoOLidoDoBancoEContinuaProtegido() {
+        Map<String, BigDecimal> valores = new LinkedHashMap<>();
+        valores.put("LEI-0001", null);
+
+        Pedido lido = pedidoCom(Map.of("LEI-0001", 2), valores);
+
+        assertTrue(lido.getValoresPorSku().containsKey("LEI-0001"));
+        assertNull(lido.getValoresPorSku().get("LEI-0001"));
+        assertThrows(UnsupportedOperationException.class,
+                () -> lido.getValoresPorSku().put("LEI-0001", BigDecimal.ONE));
     }
 
     private static Pedido pedidoCom(Map<String, Integer> itens, Map<String, BigDecimal> valores) {
