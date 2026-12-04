@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -77,6 +78,17 @@ public class ObjetosDevolvidosAtaqueTest {
         cursor.next();
         assertThrows(UnsupportedOperationException.class, () -> cursor.set(pedido));
         assertEquals(2, pedidos.size());
+    }
+
+    @Test
+    public void alterarAListaUsadaParaConstruirOResultadoNaoMudaOResultado() {
+        List<Pedido> pedidos = new ArrayList<>(List.of(pedido));
+        ResultadoRodada construido = new ResultadoRodada("Mercado A", "P-1", new BigDecimal("10.00"), pedidos);
+
+        pedidos.add(pedido);
+        pedidos.clear();
+
+        assertEquals(List.of(pedido), construido.getPedidos());
     }
 
     private static void removerPeloIterador(Iterator<?> iterador) {
