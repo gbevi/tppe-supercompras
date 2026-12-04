@@ -76,22 +76,9 @@ public class SistemaCompras {
         List<Pedido> pedidos = new ArrayList<>();
         // divide entre os compradores
         for (ListaDeCompras lista : listas.values()) {
-            String c = lista.compradorId();
-            Map<String, Integer> l = lista.itens();
-            double sub = 0;
-            Map<String, BigDecimal> valores = new HashMap<>();
-            for (String sku : l.keySet()) {
-                double v = melhorPrecos.get(sku).doubleValue() * l.get(sku);
-                v = Math.round(v * 100) / 100.0;
-                valores.put(sku, BigDecimal.valueOf(v));
-                sub += v;
-            }
             double f = freteLote.doubleValue() / listas.size();
-            Pedido p = new Pedido(protocolo + "-" + c, c, vencedor.nome(), protocolo, l, valores,
-                    BigDecimal.valueOf(sub),
-                    BigDecimal.valueOf(Math.round(f * 100) / 100.0),
-                    BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
-            totalLote += sub + f;
+            Pedido p = montarPedido(lista, vencedor, protocolo, melhorPrecos, f);
+            totalLote += p.getSubtotal().doubleValue() + f;
             pedidos.add(p);
             repo.salvar(p);
         }
@@ -99,6 +86,25 @@ public class SistemaCompras {
                 BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0), pedidos);
         listas.clear();
         return r;
+    }
+
+    // monta o pedido de um comprador: valor de cada SKU, subtotal, parte do frete e total
+    private Pedido montarPedido(ListaDeCompras lista, Mercado vencedor, String protocolo,
+                                Map<String, BigDecimal> precos, double f) {
+        String c = lista.compradorId();
+        Map<String, Integer> l = lista.itens();
+        double sub = 0;
+        Map<String, BigDecimal> valores = new HashMap<>();
+        for (String sku : l.keySet()) {
+            double v = precos.get(sku).doubleValue() * l.get(sku);
+            v = Math.round(v * 100) / 100.0;
+            valores.put(sku, BigDecimal.valueOf(v));
+            sub += v;
+        }
+        return new Pedido(protocolo + "-" + c, c, vencedor.nome(), protocolo, l, valores,
+                BigDecimal.valueOf(sub),
+                BigDecimal.valueOf(Math.round(f * 100) / 100.0),
+                BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
     }
 
     // junta todas as listas: soma as quantidades por SKU, ordenado por SKU
