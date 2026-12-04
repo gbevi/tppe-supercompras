@@ -13,6 +13,86 @@ _Resp.: Membro 8 (consolida), com um parágrafo de cada integrante sobre a sua p
 
 _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades). Um diagrama simples é bem-vindo._
 
+**Antes (legado).** Tudo em `SistemaCompras.fecharRodada`: agrupar, cotar, escolher, comprar, ratear e persistir num só método. `SistemaCompras` tinha campos públicos e um contador estático sem uso; `Pedido` era montado por 9 setters e `ResultadoRodada` por campos públicos gravados de fora.
+
+```mermaid
+classDiagram
+    class SistemaCompras {
+        +List~Mercado~ mercados
+        +PedidoRepositorio repo
+        static int contador
+        +receberLista(compradorId, itens)
+        +fecharRodada() ResultadoRodada
+    }
+    class Pedido {
+        +setId(id)
+        +setItens(itens)
+        +setTotal(total)
+        ... 9 setters no total
+    }
+    class ResultadoRodada {
+        +String mercadoVencedor
+        +String protocolo
+        +BigDecimal totalLote
+        +List~Pedido~ pedidos
+    }
+    SistemaCompras --> Mercado
+    SistemaCompras --> PedidoRepositorio
+    SistemaCompras ..> Pedido : new + setters
+    SistemaCompras ..> ResultadoRodada : grava campos
+    PedidoRepositorio <|.. PedidoRepositorioJdbc
+```
+
+**Depois.** `SistemaCompras` passa a orquestrar a rodada e delega cada etapa para quem é dono dela; `Pedido` e `ResultadoRodada` nascem completos pelo construtor e não mudam mais.
+
+```mermaid
+classDiagram
+    class SistemaCompras {
+        -List~Mercado~ mercados
+        -PedidoRepositorio repo
+        +receberLista(compradorId, itens)
+        +fecharRodada() ResultadoRodada
+        -agruparLote() Lote
+        -montarPedido(...) Pedido
+    }
+    class ListaDeCompras {
+        compradorId()
+        itens()
+    }
+    class Lote {
+        agrupar(listas)$ Lote
+        itens()
+    }
+    class Cotador {
+        cotarTodos(mercados, lote)
+    }
+    class Cotacao
+    class Pedido {
+        <<final>>
+        -campos private final
+        +Pedido(9 valores)
+        +getters do contrato
+    }
+    class ResultadoRodada {
+        <<final>>
+        -campos private final
+        +ResultadoRodada(mercado, protocolo, totalLote, pedidos)
+        +getters do contrato
+    }
+    SistemaCompras --> ListaDeCompras
+    SistemaCompras ..> Lote
+    SistemaCompras ..> Cotador
+    Cotador ..> Cotacao
+    SistemaCompras --> Mercado
+    SistemaCompras --> PedidoRepositorio
+    SistemaCompras ..> Pedido : construtor
+    SistemaCompras ..> ResultadoRodada : construtor
+    PedidoRepositorio <|.. PedidoRepositorioJdbc
+    PedidoRepositorioJdbc ..> Pedido : construtor
+```
+
+_`ListaDeCompras` e `Lote` são do M2 (PR #55). `Cotador`/`Cotacao` entram com o PR #60 (M3). As etapas de total (M4), rateio (M5) e compra/persistência (M6) são extraídas pelos respectivos donos._
+
 ## 2. Code smells e refatorações
 
 | # | Resp. | Smell encontrado (nome do catálogo) | Onde estava | Refatoração aplicada (nome) | Teste que protegeu | Commit |
