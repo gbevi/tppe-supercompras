@@ -2,6 +2,7 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import org.junit.Test;
@@ -72,5 +73,148 @@ public class CotacaoValidaTest {
         assertEquals("Valido", resultado.getMercadoVencedor());
         assertEquals(0, nomeEmBranco.chamadasComprar());
         assertEquals(1, valido.chamadasComprar());
+    }
+
+    @Test
+    public void mercadoQueDevolveMapaDePrecosNuloEhDesqualificado() {
+        Mercado mapaNulo = new Mercado() {
+            @Override
+            public String nome() {
+                return "MapaNulo";
+            }
+
+            @Override
+            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens) {
+                return null;
+            }
+
+            @Override
+            public BigDecimal frete(Map<String, Integer> itens) {
+                return BigDecimal.ZERO;
+            }
+
+            @Override
+            public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
+                return "P-NULO";
+            }
+        };
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("0.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(mapaNulo, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("Valido", resultado.getMercadoVencedor());
+        assertEquals(1, valido.chamadasComprar());
+    }
+
+    @Test
+    public void mercadoComSkuAusenteNaCotacaoEhDesqualificado() {
+        MercadoFake incompleto = new MercadoFake("Incompleto")
+                .preco("LEI-0001", "1.00")
+                .frete("0.00")
+                .protocolo("P-INC");
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .preco("ARR-0001", "10.00")
+                .frete("0.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(incompleto, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1, "ARR-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("Valido", resultado.getMercadoVencedor());
+        assertEquals(0, incompleto.chamadasComprar());
+        assertEquals(1, valido.chamadasComprar());
+    }
+
+    @Test
+    public void mercadoComPrecoNuloParaSkuDoLoteEhDesqualificado() {
+        MercadoFake precoNulo = new MercadoFake("PrecoNulo")
+                .preco("LEI-0001", (BigDecimal) null)
+                .frete("0.00")
+                .protocolo("P-NULO");
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("0.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(precoNulo, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("Valido", resultado.getMercadoVencedor());
+        assertEquals(0, precoNulo.chamadasComprar());
+        assertEquals(1, valido.chamadasComprar());
+    }
+
+    @Test
+    public void mercadoComPrecoZeroEhDesqualificado() {
+        MercadoFake precoZero = new MercadoFake("PrecoZero")
+                .preco("LEI-0001", "0.00")
+                .frete("0.00")
+                .protocolo("P-ZERO");
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("0.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(precoZero, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("Valido", resultado.getMercadoVencedor());
+        assertEquals(0, precoZero.chamadasComprar());
+        assertEquals(1, valido.chamadasComprar());
+    }
+
+    @Test
+    public void mercadoComPrecoAbaixoDeUmCentavoEhDesqualificado() {
+        MercadoFake abaixoDoMinimo = new MercadoFake("AbaixoMinimo")
+                .preco("LEI-0001", "0.009")
+                .frete("0.00")
+                .protocolo("P-MIN");
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("0.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(abaixoDoMinimo, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("Valido", resultado.getMercadoVencedor());
+        assertEquals(0, abaixoDoMinimo.chamadasComprar());
+        assertEquals(1, valido.chamadasComprar());
+    }
+
+    @Test
+    public void mercadoComPrecoExatamenteUmCentavoEhValido() {
+        MercadoFake minimoValido = new MercadoFake("MinimoValido")
+                .preco("LEI-0001", "0.01")
+                .frete("0.00")
+                .protocolo("P-001");
+        MercadoFake maisCaro = new MercadoFake("MaisCaro")
+                .preco("LEI-0001", "5.00")
+                .frete("0.00")
+                .protocolo("P-CARO");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(minimoValido, maisCaro), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("MinimoValido", resultado.getMercadoVencedor());
+        assertEquals(1, minimoValido.chamadasComprar());
+        assertEquals(0, maisCaro.chamadasComprar());
     }
 }
