@@ -51,33 +51,20 @@ public class SistemaCompras {
         contador++;
         Map<String, Integer> lote = agruparLote().itens();
         // pede cotacao pra todo mundo
-        Mercado vencedor = null;
+        Cotador cotador = new Cotador();
+        List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
+        Cotacao melhorCotacao = null;
         double melhorTotal = 999999999;
-        Map<String, BigDecimal> melhorPrecos = null;
-        for (Mercado m : mercados) {
-            double total = 0;
-            Map<String, BigDecimal> precos = null;
-            try {
-                precos = m.cotarPrecosUnitarios(lote);
-                for (String sku : lote.keySet()) {
-                    BigDecimal p = precos.get(sku);
-                    if (p == null) {
-                        total += 0;
-                    } else {
-                        total += p.doubleValue() * lote.get(sku);
-                    }
-                }
-                // frete a gente soma depois
-            } catch (Throwable t) {
-                System.out.println("erro no mercado " + m.nome());
-                continue;
-            }
-            if (total < melhorTotal) {
-                melhorTotal = total;
-                vencedor = m;
-                melhorPrecos = precos;
+        for (Cotacao cotacao : cotacoes) {
+            // frete a gente soma depois
+            if (cotacao.total() < melhorTotal) {
+                melhorTotal = cotacao.total();
+                melhorCotacao = cotacao;
             }
         }
+        Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
+        Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
+
         // compra
         String protocolo = null;
         try {
