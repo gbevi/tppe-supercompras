@@ -1,0 +1,83 @@
+package supercompras;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import org.junit.Test;
+
+/**
+ * Testes de blindagem (frente D / #14): ataques de mercados hostis durante a cotação (RN-04).
+ */
+public class MercadoHostilTest {
+
+    @Test
+    public void errorAoCotarPrecosPropagaSemConsultarProximoMercado() {
+        MercadoFake comError = new MercadoFake("Explosivo")
+                .falhaAoCotar(new StackOverflowError("estouro de pilha simulado"));
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(comError, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        assertThrows(StackOverflowError.class, sistema::fecharRodada);
+        assertEquals(0, valido.chamadasCotar());
+    }
+
+    @Test
+    public void assertionErrorNoFretePropagaSemConsultarProximoMercado() {
+        MercadoFake comErrorNoFrete = new MercadoFake("FreteExplosivo")
+                .preco("LEI-0001", "2.00")
+                .falhaNoFrete(new AssertionError("invariante violada simulada"));
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(comErrorNoFrete, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        assertThrows(AssertionError.class, sistema::fecharRodada);
+        assertEquals(0, valido.chamadasCotar());
+    }
+
+    @Test
+    public void errorEmNomeDoMercadoPropagaSemConsultarProximoMercado() {
+        Mercado nomeComError = new Mercado() {
+            @Override
+            public String nome() {
+                throw new AssertionError("erro grave ao obter nome");
+            }
+
+            @Override
+            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens) {
+                return Map.of("LEI-0001", new BigDecimal("1.00"));
+            }
+
+            @Override
+            public BigDecimal frete(Map<String, Integer> itens) {
+                return BigDecimal.ZERO;
+            }
+
+            @Override
+            public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
+                return "P-ERR";
+            }
+        };
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(nomeComError, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        assertThrows(AssertionError.class, sistema::fecharRodada);
+        assertEquals(0, valido.chamadasCotar());
+    }
+}
