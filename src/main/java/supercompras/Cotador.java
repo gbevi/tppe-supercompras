@@ -66,6 +66,9 @@ final class Cotador {
             Map<String, BigDecimal> precosDoLote,
             BigDecimal frete,
             Map<String, Integer> lote) {
+        if (frete == null || frete.compareTo(BigDecimal.ZERO) < 0) {
+            return Optional.empty();
+        }
         double total = 0;
         for (String sku : lote.keySet()) {
             total += precosDoLote.get(sku).doubleValue() * lote.get(sku);
