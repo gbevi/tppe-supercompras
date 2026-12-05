@@ -24,9 +24,9 @@ public class SistemaCompras {
 
     /**
      * Recebe a lista de um comprador. Este {@code catch} é o ponto único de log da rejeição: as
-     * validações chamadas aqui (a da lista, a da segunda lista e, quando entrar, a do comprador
-     * pela RN-01) só lançam {@link EntradaInvalidaException} com mensagem genérica e não registram
-     * nada, para que cada rejeição gere exatamente um WARNING.
+     * validações chamadas aqui (a do comprador pela RN-01, a da segunda lista e a da lista) só
+     * lançam {@link EntradaInvalidaException} com mensagem genérica e não registram nada, para que
+     * cada rejeição gere exatamente um WARNING.
      */
     public void receberLista(String compradorId, Map<String, Integer> itens) {
         try {
@@ -43,10 +43,11 @@ public class SistemaCompras {
 
     /** Uma lista por comprador na rodada; o resto da RN-02 é de {@link ListaDeCompras}. */
     private ListaDeCompras novaListaDaRodada(String compradorId, Map<String, Integer> itens) {
-        if (listas.containsKey(compradorId)) {
+        String comprador = IdentificadorDeComprador.validado(compradorId);
+        if (listas.containsKey(comprador)) {
             throw new EntradaInvalidaException(SEGUNDA_LISTA);
         }
-        return ListaDeCompras.validada(compradorId, itens);
+        return ListaDeCompras.validada(comprador, itens);
     }
 
     // fecha a rodada: cota, compra e divide
