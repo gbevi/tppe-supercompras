@@ -3,6 +3,7 @@ package supercompras;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -45,14 +46,16 @@ final class Cotador {
         if (precosRetornados == null) {
             return Optional.empty();
         }
+        Map<String, BigDecimal> precosDoLote = new LinkedHashMap<>();
         double total = 0;
         for (String sku : lote.keySet()) {
             BigDecimal preco = precosRetornados.get(sku);
             if (preco == null || preco.compareTo(PRECO_MINIMO) < 0) {
                 return Optional.empty();
             }
+            precosDoLote.put(sku, preco);
             total += preco.doubleValue() * lote.get(sku);
         }
-        return Optional.of(new Cotacao(mercado, nome, precosRetornados, total));
+        return Optional.of(new Cotacao(mercado, nome, Collections.unmodifiableMap(precosDoLote), total));
     }
 }
