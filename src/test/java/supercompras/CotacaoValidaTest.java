@@ -390,4 +390,67 @@ public class CotacaoValidaTest {
         assertEquals(List.of("cotar", "frete", "comprar"), ordemVencedor);
         assertEquals(List.of("cotar", "frete"), ordemPerdedor);
     }
+
+    @Test
+    public void mercadoComFreteNuloEhDesqualificado() {
+        MercadoFake freteNulo = new MercadoFake("FreteNulo")
+                .preco("LEI-0001", "1.00")
+                .frete((BigDecimal) null)
+                .protocolo("P-NULO");
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(freteNulo, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("Valido", resultado.getMercadoVencedor());
+        assertEquals(0, freteNulo.chamadasComprar());
+        assertEquals(1, valido.chamadasComprar());
+    }
+
+    @Test
+    public void mercadoComFreteNegativoEhDesqualificado() {
+        MercadoFake freteNegativo = new MercadoFake("FreteNegativo")
+                .preco("LEI-0001", "1.00")
+                .frete("-0.01")
+                .protocolo("P-NEG");
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(freteNegativo, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("Valido", resultado.getMercadoVencedor());
+        assertEquals(0, freteNegativo.chamadasComprar());
+        assertEquals(1, valido.chamadasComprar());
+    }
+
+    @Test
+    public void mercadoComFreteZeroEhValido() {
+        MercadoFake freteZero = new MercadoFake("FreteZero")
+                .preco("LEI-0001", "3.00")
+                .frete("0.00")
+                .protocolo("P-ZERO");
+        MercadoFake maisCaro = new MercadoFake("MaisCaro")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-CARO");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(freteZero, maisCaro), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("FreteZero", resultado.getMercadoVencedor());
+        assertEquals(1, freteZero.chamadasComprar());
+        assertEquals(0, maisCaro.chamadasComprar());
+    }
 }
