@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -24,7 +23,7 @@ final class Cotador {
     Optional<Cotacao> cotar(Mercado mercado, Map<String, Integer> lote) {
         try {
             Map<String, BigDecimal> precosRetornados = mercado.cotarPrecosUnitarios(lote);
-            return validarCotacao(mercado, precosRetornados);
+            return validarCotacao(mercado, precosRetornados, lote);
         } catch (Throwable t) {
             System.out.println("erro no mercado " + mercado.nome());
             return Optional.empty();
@@ -33,8 +32,17 @@ final class Cotador {
 
     private Optional<Cotacao> validarCotacao(
             Mercado mercado,
-            Map<String, BigDecimal> precosRetornados) {
-        Objects.requireNonNull(precosRetornados, "mapa de preços nulo");
-        return Optional.of(new Cotacao(mercado, precosRetornados));
+            Map<String, BigDecimal> precosRetornados,
+            Map<String, Integer> lote) {
+        double total = 0;
+        for (String sku : lote.keySet()) {
+            BigDecimal preco = precosRetornados.get(sku);
+            if (preco == null) {
+                total += 0;
+            } else {
+                total += preco.doubleValue() * lote.get(sku);
+            }
+        }
+        return Optional.of(new Cotacao(mercado, precosRetornados, total));
     }
 }

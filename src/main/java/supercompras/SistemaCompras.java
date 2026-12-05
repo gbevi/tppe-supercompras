@@ -56,18 +56,9 @@ public class SistemaCompras {
         Cotacao melhorCotacao = null;
         double melhorTotal = 999999999;
         for (Cotacao cotacao : cotacoes) {
-            double total = 0;
-            for (String sku : lote.keySet()) {
-                BigDecimal p = cotacao.precosUnitarios().get(sku);
-                if (p == null) {
-                    total += 0;
-                } else {
-                    total += p.doubleValue() * lote.get(sku);
-                }
-            }
             // frete a gente soma depois
-            if (total < melhorTotal) {
-                melhorTotal = total;
+            if (cotacao.total() < melhorTotal) {
+                melhorTotal = cotacao.total();
                 melhorCotacao = cotacao;
             }
         }
