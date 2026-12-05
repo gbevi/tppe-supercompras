@@ -70,11 +70,7 @@ public class SistemaCompras {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        BigDecimal freteLote = null;
-        try {
-            freteLote = vencedor.frete(lote);
-        } catch (Exception e) {
-        }
+        BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
         double totalLote = 0;
         List<Pedido> pedidos = new ArrayList<>();
         // divide entre os compradores

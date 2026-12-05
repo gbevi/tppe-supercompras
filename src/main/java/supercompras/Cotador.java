@@ -31,31 +31,45 @@ final class Cotador {
                 return Optional.empty();
             }
             Map<String, BigDecimal> precosRetornados = mercado.cotarPrecosUnitarios(lote);
-            return validarCotacao(mercado, nome, precosRetornados, lote);
+            Map<String, BigDecimal> precosDoLote = validarECopiarPrecos(precosRetornados, lote);
+            if (precosDoLote == null) {
+                return Optional.empty();
+            }
+            BigDecimal frete = mercado.frete(lote);
+            return validarCotacao(mercado, nome, precosDoLote, frete, lote);
         } catch (Throwable t) {
             System.out.println("erro no mercado " + (nome != null ? nome : "<desconhecido>"));
             return Optional.empty();
         }
     }
 
-    private Optional<Cotacao> validarCotacao(
-            Mercado mercado,
-            String nome,
+    private Map<String, BigDecimal> validarECopiarPrecos(
             Map<String, BigDecimal> precosRetornados,
             Map<String, Integer> lote) {
         if (precosRetornados == null) {
-            return Optional.empty();
+            return null;
         }
         Map<String, BigDecimal> precosDoLote = new LinkedHashMap<>();
-        double total = 0;
         for (String sku : lote.keySet()) {
             BigDecimal preco = precosRetornados.get(sku);
             if (preco == null || preco.compareTo(PRECO_MINIMO) < 0) {
-                return Optional.empty();
+                return null;
             }
             precosDoLote.put(sku, preco);
-            total += preco.doubleValue() * lote.get(sku);
         }
-        return Optional.of(new Cotacao(mercado, nome, Collections.unmodifiableMap(precosDoLote), total));
+        return Collections.unmodifiableMap(precosDoLote);
+    }
+
+    private Optional<Cotacao> validarCotacao(
+            Mercado mercado,
+            String nome,
+            Map<String, BigDecimal> precosDoLote,
+            BigDecimal frete,
+            Map<String, Integer> lote) {
+        double total = 0;
+        for (String sku : lote.keySet()) {
+            total += precosDoLote.get(sku).doubleValue() * lote.get(sku);
+        }
+        return Optional.of(new Cotacao(mercado, nome, precosDoLote, frete, total));
     }
 }

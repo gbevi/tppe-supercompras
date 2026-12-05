@@ -49,11 +49,11 @@ public class CotacaoCaracterizacaoTest {
         SistemaCompras sistema = new SistemaCompras(List.of(freteCaro, freteGratis), new RepositorioEmMemoria());
         sistema.receberLista("ana", Map.of("LEI-0001", 1));
 
-        // Legado ignora o frete na comparação e só chama frete() do vencedor após comprar
+        // RN-04 consulta frete() na cotação, mas o legado ainda ignora o frete na escolha (RN-05)
         ResultadoRodada resultado = sistema.fecharRodada();
 
         assertEquals("FreteCaro", resultado.getMercadoVencedor());
         assertEquals(1, freteCaro.chamadasFrete());
-        assertEquals(0, freteGratis.chamadasFrete());
+        assertEquals(1, freteGratis.chamadasFrete());
     }
 }
