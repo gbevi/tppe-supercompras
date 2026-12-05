@@ -21,17 +21,23 @@ final class Cotador {
     }
 
     Optional<Cotacao> cotar(Mercado mercado, Map<String, Integer> lote) {
+        String nome = null;
         try {
+            nome = mercado.nome();
+            if (nome == null || nome.isBlank()) {
+                return Optional.empty();
+            }
             Map<String, BigDecimal> precosRetornados = mercado.cotarPrecosUnitarios(lote);
-            return validarCotacao(mercado, precosRetornados, lote);
+            return validarCotacao(mercado, nome, precosRetornados, lote);
         } catch (Throwable t) {
-            System.out.println("erro no mercado " + mercado.nome());
+            System.out.println("erro no mercado " + (nome != null ? nome : "<desconhecido>"));
             return Optional.empty();
         }
     }
 
     private Optional<Cotacao> validarCotacao(
             Mercado mercado,
+            String nome,
             Map<String, BigDecimal> precosRetornados,
             Map<String, Integer> lote) {
         double total = 0;
@@ -43,6 +49,6 @@ final class Cotador {
                 total += preco.doubleValue() * lote.get(sku);
             }
         }
-        return Optional.of(new Cotacao(mercado, precosRetornados, total));
+        return Optional.of(new Cotacao(mercado, nome, precosRetornados, total));
     }
 }

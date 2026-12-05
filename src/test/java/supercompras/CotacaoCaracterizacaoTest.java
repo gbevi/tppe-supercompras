@@ -3,7 +3,6 @@ package supercompras;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import org.junit.Test;
@@ -82,43 +81,5 @@ public class CotacaoCaracterizacaoTest {
         assertEquals("FreteCaro", resultado.getMercadoVencedor());
         assertEquals(1, freteCaro.chamadasFrete());
         assertEquals(0, freteGratis.chamadasFrete());
-    }
-
-    @Test
-    public void nomeChamadoDentroDoCatchPodeLancarDeNovoEDerrubarRodada() {
-        Mercado nomeExplosivo = new Mercado() {
-            @Override
-            public String nome() {
-                throw new IllegalStateException("falha ao obter nome");
-            }
-
-            @Override
-            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens)
-                    throws MercadoIndisponivelException {
-                throw new MercadoIndisponivelException("mercado fora do ar");
-            }
-
-            @Override
-            public BigDecimal frete(Map<String, Integer> itens) {
-                return BigDecimal.ZERO;
-            }
-
-            @Override
-            public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
-                return "P-X";
-            }
-        };
-
-        MercadoFake valido = new MercadoFake("Valido")
-                .preco("LEI-0001", "5.00")
-                .frete("1.00")
-                .protocolo("P-OK");
-
-        SistemaCompras sistema = new SistemaCompras(List.of(nomeExplosivo, valido), new RepositorioEmMemoria());
-        sistema.receberLista("ana", Map.of("LEI-0001", 1));
-
-        // O catch (Throwable) chama m.nome() para imprimir o erro e a exceção escapa
-        assertThrows(IllegalStateException.class, sistema::fecharRodada);
-        assertEquals(0, valido.chamadasCotar());
     }
 }

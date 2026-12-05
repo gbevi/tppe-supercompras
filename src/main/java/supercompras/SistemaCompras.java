@@ -61,8 +61,8 @@ public class SistemaCompras {
             }
         }
         Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
+        String nomeVencedor = melhorCotacao != null ? melhorCotacao.nome() : null;
         Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
-
         // compra
         String protocolo = null;
         try {
@@ -70,7 +70,6 @@ public class SistemaCompras {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        String mercadoVencedor = vencedor.nome();
         BigDecimal freteLote = null;
         try {
             freteLote = vencedor.frete(lote);
@@ -81,19 +80,19 @@ public class SistemaCompras {
         // divide entre os compradores
         for (ListaDeCompras lista : listas.values()) {
             double f = freteLote.doubleValue() / listas.size();
-            Pedido p = montarPedido(lista, vencedor, protocolo, melhorPrecos, f);
+            Pedido p = montarPedido(lista, nomeVencedor, protocolo, melhorPrecos, f);
             totalLote += p.getSubtotal().doubleValue() + f;
             pedidos.add(p);
             repo.salvar(p);
         }
-        ResultadoRodada r = new ResultadoRodada(mercadoVencedor, protocolo,
+        ResultadoRodada r = new ResultadoRodada(nomeVencedor, protocolo,
                 BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0), pedidos);
         listas.clear();
         return r;
     }
 
     // monta o pedido de um comprador: valor de cada SKU, subtotal, parte do frete e total
-    private Pedido montarPedido(ListaDeCompras lista, Mercado vencedor, String protocolo,
+    private Pedido montarPedido(ListaDeCompras lista, String nomeVencedor, String protocolo,
                                 Map<String, BigDecimal> precos, double f) {
         String c = lista.compradorId();
         Map<String, Integer> l = lista.itens();
@@ -105,7 +104,7 @@ public class SistemaCompras {
             valores.put(sku, BigDecimal.valueOf(v));
             sub += v;
         }
-        return new Pedido(protocolo + "-" + c, c, vencedor.nome(), protocolo, l, valores,
+        return new Pedido(protocolo + "-" + c, c, nomeVencedor, protocolo, l, valores,
                 BigDecimal.valueOf(sub),
                 BigDecimal.valueOf(Math.round(f * 100) / 100.0),
                 BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
