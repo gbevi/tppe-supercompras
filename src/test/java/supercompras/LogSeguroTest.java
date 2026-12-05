@@ -3,6 +3,7 @@ package supercompras;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 
@@ -47,6 +48,22 @@ public class LogSeguroTest {
     public void caracteresDeFormatacaoInvisiveisNaoSobrevivem() {
         assertSemCaractereInvisivel(LogSeguro.umaLinha("Mercado ‮odagerga‬"));
         assertSemCaractereInvisivel(LogSeguro.umaLinha("Merc​ado﻿"));
+    }
+
+    @Test
+    public void valorGiganteEhCortadoNoLog() {
+        String linha = LogSeguro.umaLinha("M".repeat(1_000_000));
+
+        assertTrue(linha.length() <= 100);
+        assertTrue(linha.startsWith("MMMMMMMMMM"));
+    }
+
+    @Test
+    public void corteNaoPartePareSubstituto() {
+        String linha = LogSeguro.umaLinha("🛒".repeat(1_000));
+
+        assertTrue(linha.length() <= 100);
+        assertTrue(linha.codePoints().noneMatch(caractere -> Character.getType(caractere) == Character.SURROGATE));
     }
 
     private static void assertSemCaractereInvisivel(String linha) {
