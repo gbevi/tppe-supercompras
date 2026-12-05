@@ -1,11 +1,13 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import java.util.HashMap;
 import java.util.ArrayList;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
 import org.junit.Test;
 
 /**
@@ -452,5 +454,88 @@ public class CotacaoValidaTest {
         assertEquals("FreteZero", resultado.getMercadoVencedor());
         assertEquals(1, freteZero.chamadasComprar());
         assertEquals(0, maisCaro.chamadasComprar());
+    }
+
+    @Test
+    public void mercadoQueLancaMercadoIndisponivelExceptionAoCotarEhDesqualificadoComLog() {
+        MercadoFake indisponivel = new MercadoFake("Indisponivel")
+                .falhaAoCotar(new MercadoIndisponivelException("fora do ar"))
+                .protocolo("P-OFF");
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(indisponivel, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        try (CapturaDeLog log = new CapturaDeLog()) {
+            ResultadoRodada resultado = sistema.fecharRodada();
+
+            assertEquals("Valido", resultado.getMercadoVencedor());
+            assertEquals(0, indisponivel.chamadasFrete());
+            assertEquals(0, indisponivel.chamadasComprar());
+            assertEquals(1, valido.chamadasComprar());
+            assertEquals(1, log.registrosNoMinimo(Level.WARNING).size());
+            assertTrue(log.todosEmUmaLinha());
+        }
+    }
+
+    @Test
+    public void mercadoQueLancaRuntimeExceptionAoCotarEhDesqualificadoComLog() {
+        MercadoFake instavel = new MercadoFake("Instavel")
+                .falhaAoCotar(new IllegalStateException("erro inesperado"))
+                .protocolo("P-ERR");
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(instavel, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        try (CapturaDeLog log = new CapturaDeLog()) {
+            ResultadoRodada resultado = sistema.fecharRodada();
+
+            assertEquals("Valido", resultado.getMercadoVencedor());
+            assertEquals(0, instavel.chamadasFrete());
+            assertEquals(0, instavel.chamadasComprar());
+            assertEquals(1, valido.chamadasComprar());
+            assertEquals(1, log.registrosNoMinimo(Level.WARNING).size());
+            assertTrue(log.todosEmUmaLinha());
+        }
+    }
+
+    @Test
+    public void desqualificacoesPorNomePrecoEFreteInvalidosRegistramUmaLinhaDeLogCada() {
+        MercadoFake nomeEmBranco = new MercadoFake("   ")
+                .preco("LEI-0001", "1.00")
+                .frete("0.00");
+        MercadoFake precoInvalido = new MercadoFake("PrecoBaixo")
+                .preco("LEI-0001", "0.009")
+                .frete("0.00");
+        MercadoFake freteNegativo = new MercadoFake("FreteNegativo")
+                .preco("LEI-0001", "1.00")
+                .frete("-1.00");
+        MercadoFake freteComFalha = new MercadoFake("FreteComFalha")
+                .preco("LEI-0001", "1.00")
+                .falhaNoFrete(new MercadoIndisponivelException("timeout no frete"));
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(
+                List.of(nomeEmBranco, precoInvalido, freteNegativo, freteComFalha, valido),
+                new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        try (CapturaDeLog log = new CapturaDeLog()) {
+            ResultadoRodada resultado = sistema.fecharRodada();
+
+            assertEquals("Valido", resultado.getMercadoVencedor());
+            assertEquals(4, log.registrosNoMinimo(Level.WARNING).size());
+            assertTrue(log.todosEmUmaLinha());
+        }
     }
 }
