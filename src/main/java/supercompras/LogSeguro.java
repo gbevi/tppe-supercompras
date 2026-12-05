@@ -1,13 +1,24 @@
 package supercompras;
 
+import java.util.PrimitiveIterator;
+
 final class LogSeguro {
+    private static final int LIMITE_DE_CARACTERES = 80;
+    private static final String CORTE = "...";
 
     private LogSeguro() {
     }
 
     static String umaLinha(String valorExterno) {
         StringBuilder linha = new StringBuilder();
-        String.valueOf(valorExterno).codePoints().forEach(caractere -> linha.append(visivel(caractere)));
+        PrimitiveIterator.OfInt caracteres = String.valueOf(valorExterno).codePoints().iterator();
+        while (caracteres.hasNext()) {
+            String proximo = visivel(caracteres.nextInt());
+            if (linha.length() + proximo.length() > LIMITE_DE_CARACTERES) {
+                return linha.append(CORTE).toString();
+            }
+            linha.append(proximo);
+        }
         return linha.toString();
     }
 
