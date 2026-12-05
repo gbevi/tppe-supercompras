@@ -32,9 +32,13 @@ public class SistemaCompras {
         try {
             listas.put(compradorId, novaListaDaRodada(compradorId, itens));
         } catch (EntradaInvalidaException rejeicao) {
-            LOGGER.warning(rejeicao.getMessage());
+            registrarRejeicao(rejeicao);
             throw rejeicao;
         }
+    }
+
+    private static void registrarRejeicao(EntradaInvalidaException rejeicao) {
+        LOGGER.warning(rejeicao.getMessage());
     }
 
     /** Uma lista por comprador na rodada; o resto da RN-02 é de {@link ListaDeCompras}. */
