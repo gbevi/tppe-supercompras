@@ -1,6 +1,7 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
+import java.util.HashMap;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -216,5 +217,72 @@ public class CotacaoValidaTest {
         assertEquals("MinimoValido", resultado.getMercadoVencedor());
         assertEquals(1, minimoValido.chamadasComprar());
         assertEquals(0, maisCaro.chamadasComprar());
+    }
+@Test
+    public void chavesExtrasNaCotacaoSaoIgnoradasENaoSeguemParaCompra() {
+        class Captura {
+            Map<String, BigDecimal> precos;
+        }
+        Captura captura = new Captura();
+
+        Mercado comChavesExtras = new Mercado() {
+            @Override
+            public String nome() {
+                return "ComExtras";
+            }
+
+            @Override
+            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens) {
+                Map<String, BigDecimal> resposta = new HashMap<>();
+                resposta.put("LEI-0001", new BigDecimal("2.50"));
+                resposta.put("EXT-9999", new BigDecimal("-5.00"));
+                resposta.put("CHAVE-LIXO", null);
+                return resposta;
+            }
+
+            @Override
+            public BigDecimal frete(Map<String, Integer> itens) {
+                return BigDecimal.ZERO;
+            }
+
+            @Override
+            public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
+                captura.precos = precosUnitarios;
+                return "P-EXT";
+            }
+        };
+        MercadoFake maisCaro = new MercadoFake("MaisCaro")
+                .preco("LEI-0001", "5.00")
+                .frete("0.00")
+                .protocolo("P-CARO");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(comChavesExtras, maisCaro), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 2));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("ComExtras", resultado.getMercadoVencedor());
+        assertEquals(Map.of("LEI-0001", new BigDecimal("2.50")), captura.precos);
+    }
+
+    @Test
+    public void precoComMuitasCasasDecimaisEhAceitoSemTruncamentoNaCotacao() {
+        BigDecimal precoDetalhado = new BigDecimal("2.123456789123456789");
+        MercadoFake preciso = new MercadoFake("Preciso")
+                .preco("LEI-0001", precoDetalhado)
+                .frete("0.00")
+                .protocolo("P-PREC");
+        MercadoFake maisCaro = new MercadoFake("MaisCaro")
+                .preco("LEI-0001", "5.00")
+                .frete("0.00")
+                .protocolo("P-CARO");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(preciso, maisCaro), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 2));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("Preciso", resultado.getMercadoVencedor());
+        assertEquals(precoDetalhado, preciso.precosRecebidosNaCompra().get("LEI-0001"));
     }
 }
