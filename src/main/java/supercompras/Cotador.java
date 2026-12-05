@@ -7,12 +7,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.logging.Logger;
 
 /**
  * Consulta mercados externos para produzir cotações de um lote.
  */
 final class Cotador {
 
+    private static final Logger LOGGER = Logger.getLogger(Cotador.class.getName());
     private static final BigDecimal PRECO_MINIMO = new BigDecimal("0.01");
 
     List<Cotacao> cotarTodos(List<Mercado> mercados, Map<String, Integer> lote) {
@@ -28,31 +30,35 @@ final class Cotador {
         try {
             nome = mercado.nome();
             if (nome == null || nome.isBlank()) {
+                registrarDesqualificacao(null, "nome nulo ou em branco");
                 return Optional.empty();
             }
             Map<String, BigDecimal> precosRetornados = mercado.cotarPrecosUnitarios(lote);
-            Map<String, BigDecimal> precosDoLote = validarECopiarPrecos(precosRetornados, lote);
+            Map<String, BigDecimal> precosDoLote = validarECopiarPrecos(nome, precosRetornados, lote);
             if (precosDoLote == null) {
                 return Optional.empty();
             }
             BigDecimal frete = mercado.frete(lote);
             return validarCotacao(mercado, nome, precosDoLote, frete, lote);
         } catch (Throwable t) {
-            System.out.println("erro no mercado " + (nome != null ? nome : "<desconhecido>"));
+            registrarDesqualificacao(nome, "falha ao consultar mercado");
             return Optional.empty();
         }
     }
 
     private Map<String, BigDecimal> validarECopiarPrecos(
+            String nome,
             Map<String, BigDecimal> precosRetornados,
             Map<String, Integer> lote) {
         if (precosRetornados == null) {
+            registrarDesqualificacao(nome, "mapa de preços nulo");
             return null;
         }
         Map<String, BigDecimal> precosDoLote = new LinkedHashMap<>();
         for (String sku : lote.keySet()) {
             BigDecimal preco = precosRetornados.get(sku);
             if (preco == null || preco.compareTo(PRECO_MINIMO) < 0) {
+                registrarDesqualificacao(nome, "preço inválido ou SKU ausente");
                 return null;
             }
             precosDoLote.put(sku, preco);
@@ -67,6 +73,7 @@ final class Cotador {
             BigDecimal frete,
             Map<String, Integer> lote) {
         if (frete == null || frete.compareTo(BigDecimal.ZERO) < 0) {
+            registrarDesqualificacao(nome, "frete nulo ou negativo");
             return Optional.empty();
         }
         double total = 0;
@@ -74,5 +81,10 @@ final class Cotador {
             total += precosDoLote.get(sku).doubleValue() * lote.get(sku);
         }
         return Optional.of(new Cotacao(mercado, nome, precosDoLote, frete, total));
+    }
+
+    private void registrarDesqualificacao(String nome, String motivo) {
+        String identificacao = (nome == null || nome.isBlank()) ? "<desconhecido>" : nome;
+        LOGGER.warning("mercado desqualificado na cotação (" + identificacao + "): " + motivo);
     }
 }
