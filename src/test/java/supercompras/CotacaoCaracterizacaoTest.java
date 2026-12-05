@@ -1,7 +1,6 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
 
 import java.util.List;
 import java.util.Map;
@@ -32,31 +31,6 @@ public class CotacaoCaracterizacaoTest {
 
         assertEquals("B", resultado.getMercadoVencedor());
         assertEquals(1, valido.chamadasComprar());
-    }
-
-    @Test
-    public void skuAusenteContaComoPrecoZeroEMercadoIncompletoVence() {
-        // Sem ARR-0001: no legado soma 0 para o SKU ausente (total = 10.00)
-        MercadoFake semArroz = new MercadoFake("SemArroz")
-                .preco("LEI-0001", "5.00")
-                .frete("0.00")
-                .protocolo("P-SEM");
-        // Completo: tem os dois itens (total = 18.00)
-        MercadoFake completo = new MercadoFake("Completo")
-                .preco("LEI-0001", "4.00")
-                .preco("ARR-0001", "10.00")
-                .frete("0.00")
-                .protocolo("P-OK");
-
-        SistemaCompras sistema = new SistemaCompras(List.of(semArroz, completo), new RepositorioEmMemoria());
-        sistema.receberLista("ana", Map.of("LEI-0001", 2, "ARR-0001", 1));
-
-        // O legado escolhe SemArroz, chega a chamar comprar() nele e só quebra
-        // depois no rateio ao chamar melhorPrecos.get("ARR-0001").doubleValue()
-        assertThrows(NullPointerException.class, sistema::fecharRodada);
-
-        assertEquals(1, semArroz.chamadasComprar());
-        assertEquals(0, completo.chamadasComprar());
     }
 
     @Test

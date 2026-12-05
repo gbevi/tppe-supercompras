@@ -12,6 +12,8 @@ import java.util.Optional;
  */
 final class Cotador {
 
+    private static final BigDecimal PRECO_MINIMO = new BigDecimal("0.01");
+
     List<Cotacao> cotarTodos(List<Mercado> mercados, Map<String, Integer> lote) {
         List<Cotacao> cotacoes = new ArrayList<>();
         for (Mercado mercado : mercados) {
@@ -40,14 +42,16 @@ final class Cotador {
             String nome,
             Map<String, BigDecimal> precosRetornados,
             Map<String, Integer> lote) {
+        if (precosRetornados == null) {
+            return Optional.empty();
+        }
         double total = 0;
         for (String sku : lote.keySet()) {
             BigDecimal preco = precosRetornados.get(sku);
-            if (preco == null) {
-                total += 0;
-            } else {
-                total += preco.doubleValue() * lote.get(sku);
+            if (preco == null || preco.compareTo(PRECO_MINIMO) < 0) {
+                return Optional.empty();
             }
+            total += preco.doubleValue() * lote.get(sku);
         }
         return Optional.of(new Cotacao(mercado, nome, precosRetornados, total));
     }
