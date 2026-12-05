@@ -1,8 +1,13 @@
 package supercompras;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
 
+/**
+ * Resultado de uma rodada fechada. A classe e os campos são finais e a lista de pedidos é
+ * devolvida como não modificável (RN-12).
+ */
 public final class ResultadoRodada {
     private final String mercadoVencedor;
     private final String protocolo;
@@ -14,7 +19,7 @@ public final class ResultadoRodada {
         this.mercadoVencedor = mercadoVencedor;
         this.protocolo = protocolo;
         this.totalLote = totalLote;
-        this.pedidos = pedidos;
+        this.pedidos = Collections.unmodifiableList(pedidos);
     }
 
     public String getMercadoVencedor() { return mercadoVencedor; }
