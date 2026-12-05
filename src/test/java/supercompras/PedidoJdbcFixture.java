@@ -42,17 +42,9 @@ final class PedidoJdbcFixture {
             subtotal = subtotal.add(valor);
         }
         BigDecimal frete = new BigDecimal("2.00");
-        Pedido pedido = new Pedido();
-        pedido.setId(id);
-        pedido.setCompradorId(compradorId);
-        pedido.setMercado(mercado);
-        pedido.setProtocolo("PROTO-1");
-        pedido.setItens(new LinkedHashMap<>(itens));
-        pedido.setValoresPorSku(new LinkedHashMap<>(valores));
-        pedido.setSubtotal(subtotal);
-        pedido.setFrete(frete);
-        pedido.setTotal(subtotal.add(frete));
-        return pedido;
+        return new Pedido(id, compradorId, mercado, "PROTO-1",
+                new LinkedHashMap<>(itens), new LinkedHashMap<>(valores),
+                subtotal, frete, subtotal.add(frete));
     }
 
     static int contarLinhas(Connection conexao, String tabela) throws SQLException {

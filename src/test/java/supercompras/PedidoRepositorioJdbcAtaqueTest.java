@@ -197,7 +197,7 @@ public class PedidoRepositorioJdbcAtaqueTest {
 
         List<Pedido> pedidos = repositorio.buscarPorComprador("ana");
 
-        assertThrows(UnsupportedOperationException.class, () -> pedidos.add(new Pedido()));
+        assertThrows(UnsupportedOperationException.class, () -> pedidos.add(PedidoJdbcFixture.pedido("P-2", "ana")));
     }
 
     @Test
@@ -245,8 +245,9 @@ public class PedidoRepositorioJdbcAtaqueTest {
     public void mercadoHostilComNomeEProtocoloEnormesNaoDerrubaAGravacao() {
         PedidoRepositorioJdbc repositorio = new PedidoRepositorioJdbc(conexao);
         String enorme = "M".repeat(5000);
-        Pedido pedido = PedidoJdbcFixture.pedido(enorme + "-ana", "ana", enorme);
-        pedido.setProtocolo(enorme);
+        Pedido modelo = PedidoJdbcFixture.pedido(enorme + "-ana", "ana", enorme);
+        Pedido pedido = new Pedido(modelo.getId(), "ana", enorme, enorme, modelo.getItens(),
+                modelo.getValoresPorSku(), modelo.getSubtotal(), modelo.getFrete(), modelo.getTotal());
 
         repositorio.salvar(pedido);
 
@@ -285,7 +286,7 @@ public class PedidoRepositorioJdbcAtaqueTest {
         Map<String, BigDecimal> valores = new LinkedHashMap<>();
         valores.put("LEI-0001", new BigDecimal("10.00"));
         valores.put("CAF-0042", new BigDecimal("20.00"));
-        Pedido pedido = PedidoJdbcFixture.pedido("P-1", "ana", "Mercado Bom", itens, valores);
+        Pedido modelo = PedidoJdbcFixture.pedido("P-1", "ana", "Mercado Bom", itens, valores);
         Map<String, Integer> explosivo = new LinkedHashMap<>() {
             @Override
             public Set<Map.Entry<String, Integer>> entrySet() {
@@ -318,8 +319,8 @@ public class PedidoRepositorioJdbcAtaqueTest {
                 };
             }
         };
-        pedido.setItens(explosivo);
-        return pedido;
+        return new Pedido(modelo.getId(), "ana", "Mercado Bom", modelo.getProtocolo(), explosivo,
+                modelo.getValoresPorSku(), modelo.getSubtotal(), modelo.getFrete(), modelo.getTotal());
     }
 
     private List<LogRecord> capturarLogs() {

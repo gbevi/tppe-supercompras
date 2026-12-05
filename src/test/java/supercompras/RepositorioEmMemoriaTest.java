@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -13,9 +14,7 @@ import org.junit.Test;
 public class RepositorioEmMemoriaTest {
 
     private static Pedido pedidoDe(String compradorId) {
-        Pedido pedido = new Pedido();
-        pedido.setCompradorId(compradorId);
-        return pedido;
+        return new Pedido(null, compradorId, null, null, Map.of(), Map.of(), null, null, null);
     }
 
     @Test

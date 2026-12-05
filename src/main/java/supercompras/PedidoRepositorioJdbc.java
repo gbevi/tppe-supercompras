@@ -103,18 +103,19 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             LOGGER.warning(BUSCA_REJEITADA);
             return List.of();
         }
+        List<Pedido> pedidosSemItens = new ArrayList<>();
         List<Pedido> pedidos = new ArrayList<>();
         try {
             try (PreparedStatement comando = conexao.prepareStatement(SELECIONAR_PEDIDOS_DO_COMPRADOR)) {
                 comando.setString(1, compradorId);
                 try (ResultSet linhas = comando.executeQuery()) {
                     while (linhas.next()) {
-                        pedidos.add(mapearPedido(linhas));
+                        pedidosSemItens.add(mapearPedido(linhas));
                     }
                 }
             }
-            for (Pedido pedido : pedidos) {
-                carregarItens(pedido);
+            for (Pedido pedido : pedidosSemItens) {
+                pedidos.add(carregarItens(pedido));
             }
         } catch (SQLException falha) {
             throw new PersistenciaException(FALHA_AO_BUSCAR_PEDIDOS, falha);
@@ -159,18 +160,19 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
     private Pedido mapearPedido(ResultSet linha) throws SQLException {
-        Pedido pedido = new Pedido();
-        pedido.setId(linha.getString("id"));
-        pedido.setCompradorId(linha.getString("comprador_id"));
-        pedido.setMercado(linha.getString("mercado"));
-        pedido.setProtocolo(linha.getString("protocolo"));
-        pedido.setSubtotal(linha.getBigDecimal("subtotal"));
-        pedido.setFrete(linha.getBigDecimal("frete"));
-        pedido.setTotal(linha.getBigDecimal("total"));
-        return pedido;
+        return new Pedido(
+                linha.getString("id"),
+                linha.getString("comprador_id"),
+                linha.getString("mercado"),
+                linha.getString("protocolo"),
+                Map.of(),
+                Map.of(),
+                linha.getBigDecimal("subtotal"),
+                linha.getBigDecimal("frete"),
+                linha.getBigDecimal("total"));
     }
 
-    private void carregarItens(Pedido pedido) throws SQLException {
+    private Pedido carregarItens(Pedido pedido) throws SQLException {
         Map<String, Integer> itens = new LinkedHashMap<>();
         Map<String, BigDecimal> valores = new LinkedHashMap<>();
         try (PreparedStatement comando = conexao.prepareStatement(SELECIONAR_ITENS_DO_PEDIDO)) {
@@ -183,7 +185,9 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
                 }
             }
         }
-        pedido.setItens(Collections.unmodifiableMap(itens));
-        pedido.setValoresPorSku(Collections.unmodifiableMap(valores));
+        return new Pedido(pedido.getId(), pedido.getCompradorId(), pedido.getMercado(),
+                pedido.getProtocolo(), Collections.unmodifiableMap(itens),
+                Collections.unmodifiableMap(valores), pedido.getSubtotal(), pedido.getFrete(),
+                pedido.getTotal());
     }
 }
