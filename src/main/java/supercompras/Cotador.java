@@ -6,11 +6,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.logging.Logger;
 
 /**
  * Consulta mercados externos para produzir cotações de um lote.
  */
 final class Cotador {
+
+    private static final Logger LOGGER = Logger.getLogger(Cotador.class.getName());
 
     List<Cotacao> cotarTodos(List<Mercado> mercados, Map<String, Integer> lote) {
         List<Cotacao> cotacoes = new ArrayList<>();
@@ -25,7 +28,7 @@ final class Cotador {
             Map<String, BigDecimal> precosRetornados = mercado.cotarPrecosUnitarios(lote);
             return validarCotacao(mercado, precosRetornados, lote);
         } catch (Throwable t) {
-            System.out.println("erro no mercado " + mercado.nome());
+            LOGGER.warning("mercado desqualificado na cotação: " + LogSeguro.umaLinha(mercado.nome()));
             return Optional.empty();
         }
     }
