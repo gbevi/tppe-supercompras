@@ -2,7 +2,7 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 import java.util.HashMap;
-
+import java.util.ArrayList;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -284,5 +284,110 @@ public class CotacaoValidaTest {
 
         assertEquals("Preciso", resultado.getMercadoVencedor());
         assertEquals(precoDetalhado, preciso.precosRecebidosNaCompra().get("LEI-0001"));
+    }
+
+    @Test
+    public void mercadoCujoFreteLancaMercadoIndisponivelExceptionEhDesqualificado() {
+        MercadoFake freteIndisponivel = new MercadoFake("FreteOff")
+                .preco("LEI-0001", "1.00")
+                .falhaNoFrete(new MercadoIndisponivelException("servico de frete fora do ar"))
+                .protocolo("P-OFF");
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(freteIndisponivel, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("Valido", resultado.getMercadoVencedor());
+        assertEquals(0, freteIndisponivel.chamadasComprar());
+        assertEquals(1, valido.chamadasComprar());
+    }
+
+    @Test
+    public void mercadoCujoFreteLancaRuntimeExceptionEhDesqualificado() {
+        MercadoFake freteComErro = new MercadoFake("FreteErro")
+                .preco("LEI-0001", "1.00")
+                .falhaNoFrete(new IllegalStateException("falha inesperada no frete"))
+                .protocolo("P-ERR");
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(freteComErro, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("Valido", resultado.getMercadoVencedor());
+        assertEquals(0, freteComErro.chamadasComprar());
+        assertEquals(1, valido.chamadasComprar());
+    }
+
+    @Test
+    public void cotacaoChamaCotarPrecosUnitariosAntesDeFrete() {
+        List<String> ordemVencedor = new ArrayList<>();
+        Mercado vencedor = new Mercado() {
+            @Override
+            public String nome() {
+                return "Vencedor";
+            }
+
+            @Override
+            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens) {
+                ordemVencedor.add("cotar");
+                return Map.of("LEI-0001", new BigDecimal("3.00"));
+            }
+
+            @Override
+            public BigDecimal frete(Map<String, Integer> itens) {
+                ordemVencedor.add("frete");
+                return new BigDecimal("2.00");
+            }
+
+            @Override
+            public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
+                ordemVencedor.add("comprar");
+                return "P-VENC";
+            }
+        };
+
+        List<String> ordemPerdedor = new ArrayList<>();
+        Mercado perdedor = new Mercado() {
+            @Override
+            public String nome() {
+                return "Perdedor";
+            }
+
+            @Override
+            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens) {
+                ordemPerdedor.add("cotar");
+                return Map.of("LEI-0001", new BigDecimal("5.00"));
+            }
+
+            @Override
+            public BigDecimal frete(Map<String, Integer> itens) {
+                ordemPerdedor.add("frete");
+                return new BigDecimal("1.00");
+            }
+
+            @Override
+            public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
+                ordemPerdedor.add("comprar");
+                return "P-PERD";
+            }
+        };
+
+        SistemaCompras sistema = new SistemaCompras(List.of(vencedor, perdedor), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        sistema.fecharRodada();
+
+        assertEquals(List.of("cotar", "frete", "comprar"), ordemVencedor);
+        assertEquals(List.of("cotar", "frete"), ordemPerdedor);
     }
 }
