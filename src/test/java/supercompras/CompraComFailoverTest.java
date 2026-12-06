@@ -1,6 +1,7 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -71,6 +72,48 @@ public class CompraComFailoverTest {
     public void tentaAlternativaQuandoMercadoLancaRuntimeException() {
         verificarCompraNaAlternativa(new MercadoFake("Mais barato")
                 .falhaAoComprar(new IllegalStateException("falha na compra")));
+    }
+
+    @Test
+    public void alternativaRecebeLoteEPrecosImutaveisESemSkusExtras() {
+        MercadoFake maisBarato = new MercadoFake("Mais barato")
+                .preco("LEI-0001", "5.00")
+                .protocolo(null);
+        BigDecimal precoAlternativo = new BigDecimal("6.00");
+        Mercado alternativa = new Mercado() {
+            @Override
+            public String nome() {
+                return "Alternativa";
+            }
+
+            @Override
+            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> lote) {
+                return Map.of("LEI-0001", precoAlternativo, "ARR-0002", BigDecimal.ONE);
+            }
+
+            @Override
+            public BigDecimal frete(Map<String, Integer> lote) {
+                return BigDecimal.ZERO;
+            }
+
+            @Override
+            public String comprar(Map<String, Integer> lote, Map<String, BigDecimal> precosUnitarios) {
+                assertEquals(Map.of("LEI-0001", 2), lote);
+                assertEquals(Map.of("LEI-0001", precoAlternativo), precosUnitarios);
+                assertThrows(UnsupportedOperationException.class, () -> lote.put("ARR-0002", 1));
+                assertThrows(UnsupportedOperationException.class,
+                        () -> precosUnitarios.put("LEI-0001", BigDecimal.ONE));
+                return "P-ALTERNATIVA";
+            }
+        };
+        SistemaCompras sistema = new SistemaCompras(List.of(maisBarato, alternativa),
+                new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 2));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals(1, maisBarato.chamadasComprar());
+        assertEquals("P-ALTERNATIVA", resultado.getProtocolo());
     }
 
     private void verificarCompraNaAlternativa(MercadoFake maisBarato) {
