@@ -282,4 +282,159 @@ public class MercadoHostilTest {
             assertTrue(log.todosEmUmaLinha());
         }
     }
+
+    @Test
+    public void mercadoCujoNomeLancaRuntimeExceptionEhDesqualificadoComLogESemNovasChamadas() {
+        class Contadores {
+            int chamadasNome;
+            int chamadasCotar;
+            int chamadasFrete;
+            int chamadasComprar;
+        }
+        Contadores contadores = new Contadores();
+
+        Mercado nomeInstavel = new Mercado() {
+            @Override
+            public String nome() {
+                contadores.chamadasNome++;
+                throw new IllegalStateException("falha ao obter nome do mercado");
+            }
+
+            @Override
+            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens) {
+                contadores.chamadasCotar++;
+                return Map.of("LEI-0001", new BigDecimal("1.00"));
+            }
+
+            @Override
+            public BigDecimal frete(Map<String, Integer> itens) {
+                contadores.chamadasFrete++;
+                return BigDecimal.ZERO;
+            }
+
+            @Override
+            public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
+                contadores.chamadasComprar++;
+                return "P-ERR";
+            }
+        };
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(nomeInstavel, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        try (CapturaDeLog log = new CapturaDeLog()) {
+            ResultadoRodada resultado = sistema.fecharRodada();
+
+            assertEquals("Valido", resultado.getMercadoVencedor());
+            assertEquals(1, contadores.chamadasNome);
+            assertEquals(0, contadores.chamadasCotar);
+            assertEquals(0, contadores.chamadasFrete);
+            assertEquals(0, contadores.chamadasComprar);
+            assertEquals(1, valido.chamadasComprar());
+            assertEquals(1, log.registrosNoMinimo(Level.WARNING).size());
+            assertTrue(log.todosEmUmaLinha());
+        }
+    }
+
+    @Test
+    public void nomeDoMercadoNaoEhRechamadoAoRegistrarFalhaNaCotacao() {
+        class Contadores {
+            int chamadasNome;
+        }
+        Contadores contadores = new Contadores();
+
+        Mercado nomeUmaVez = new Mercado() {
+            @Override
+            public String nome() {
+                contadores.chamadasNome++;
+                if (contadores.chamadasNome > 1) {
+                    throw new IllegalStateException("nome nao deve ser chamado mais de uma vez");
+                }
+                return "NomeUmaVez";
+            }
+
+            @Override
+            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens)
+                    throws MercadoIndisponivelException {
+                throw new MercadoIndisponivelException("servico indisponivel");
+            }
+
+            @Override
+            public BigDecimal frete(Map<String, Integer> itens) {
+                return BigDecimal.ZERO;
+            }
+
+            @Override
+            public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
+                return "P-ERR";
+            }
+        };
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(nomeUmaVez, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        try (CapturaDeLog log = new CapturaDeLog()) {
+            ResultadoRodada resultado = sistema.fecharRodada();
+
+            assertEquals("Valido", resultado.getMercadoVencedor());
+            assertEquals(1, contadores.chamadasNome);
+            assertEquals(1, log.registrosNoMinimo(Level.WARNING).size());
+            assertTrue(log.todosEmUmaLinha());
+        }
+    }
+
+    @Test
+    public void nomeDoMercadoVencedorNaoEhRechamadoAposCotacao() {
+        class Contadores {
+            int chamadasNome;
+        }
+        Contadores contadores = new Contadores();
+
+        Mercado vencedorUnico = new Mercado() {
+            @Override
+            public String nome() {
+                contadores.chamadasNome++;
+                if (contadores.chamadasNome > 1) {
+                    throw new IllegalStateException("nome nao deve ser chamado mais de uma vez");
+                }
+                return "VencedorUnico";
+            }
+
+            @Override
+            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens) {
+                return Map.of("LEI-0001", new BigDecimal("2.00"));
+            }
+
+            @Override
+            public BigDecimal frete(Map<String, Integer> itens) {
+                return BigDecimal.ZERO;
+            }
+
+            @Override
+            public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
+                return "P-UNICO";
+            }
+        };
+        MercadoFake maisCaro = new MercadoFake("MaisCaro")
+                .preco("LEI-0001", "10.00")
+                .frete("0.00")
+                .protocolo("P-CARO");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(vencedorUnico, maisCaro), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("VencedorUnico", resultado.getMercadoVencedor());
+        assertEquals("VencedorUnico", resultado.getPedidos().get(0).getMercado());
+        assertEquals(1, contadores.chamadasNome);
+    }
 }
