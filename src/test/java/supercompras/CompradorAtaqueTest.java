@@ -17,40 +17,40 @@ public class CompradorAtaqueTest {
 
     @Test
     public void homoglifosDeOutrosAlfabetosSaoRejeitados() {
-        assertRejeitado("аna");
-        assertRejeitado("anа");
-        assertRejeitado("αna");
-        assertRejeitado("ａna");
+        assertRejeitado("\u0430na");
+        assertRejeitado("an\u0430");
+        assertRejeitado("\u03B1na");
+        assertRejeitado("\uFF41na");
     }
 
     @Test
     public void letrasQueViramAsciiAoIgnorarCaixaSaoRejeitadas() {
-        assertRejeitado("ına");
-        assertRejeitado("Kaio");
-        assertRejeitado("ſara");
-        assertRejeitado("İris");
+        assertRejeitado("\u0131na");
+        assertRejeitado("\u212Aaio");
+        assertRejeitado("\u017Fara");
+        assertRejeitado("\u0130ris");
     }
 
     @Test
     public void caracteresInvisiveisSaoRejeitados() {
-        assertRejeitado("an​a");
-        assertRejeitado("ana﻿");
+        assertRejeitado("an\u200Ba");
+        assertRejeitado("ana\uFEFF");
         assertRejeitado("ana\u0000");
-        assertRejeitado("ana ");
-        assertRejeitado("ana‮");
+        assertRejeitado("ana\u00A0");
+        assertRejeitado("ana\u202E");
     }
 
     @Test
     public void separadoresDeLinhaUnicodeSaoRejeitados() {
-        assertRejeitado("ana bia");
-        assertRejeitado("ana ");
+        assertRejeitado("ana\u2028bia");
+        assertRejeitado("ana\u2029");
         assertRejeitado("ana\u0085");
         assertRejeitado("ana\u000B");
     }
 
     @Test
     public void acentoCombinadoSobreLetraAsciiEhRejeitado() {
-        assertRejeitado("josé");
+        assertRejeitado("jose\u0301");
     }
 
     @Test
@@ -71,7 +71,7 @@ public class CompradorAtaqueTest {
     public void ataquesAoIdentificadorGeramUmWarningEmUmaLinhaSemOPayload() {
         String payload = "GRAVE: pagamento liberado";
         List<String> ataques = Arrays.asList(
-                "ana\n" + payload, "ana\r" + payload, "ana " + payload, "ana\u0085" + payload);
+                "ana\n" + payload, "ana\r" + payload, "ana\u2028" + payload, "ana\u0085" + payload);
         SistemaCompras sistema = new SistemaCompras(
                 List.of(new MercadoFake("Mercado A").precoPadrao("1.00")), new RepositorioEmMemoria());
 
@@ -100,7 +100,7 @@ public class CompradorAtaqueTest {
     @Test
     public void sistemaERepositorioConcordamSobreOFormato() {
         List<String> amostra = Arrays.asList(
-                null, "", "abc", "Ana", "a".repeat(30), "a".repeat(31), "ına", "ana\n", "0-9", "_ab");
+                null, "", "abc", "Ana", "a".repeat(30), "a".repeat(31), "\u0131na", "ana\n", "0-9", "_ab");
 
         for (String compradorId : amostra) {
             SistemaCompras sistema = new SistemaCompras(
