@@ -95,13 +95,11 @@ public class SistemaCompras {
         Cotacao melhorCotacao = cotacoesOrdenadas.isEmpty() ? null : cotacoesOrdenadas.get(0);
         Set<Mercado> mercadosTentados = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Cotacao cotacao : cotacoesOrdenadas) {
-            Mercado mercado = cotacao.mercado();
-            if (!mercadosTentados.add(mercado)) {
+            if (!mercadosTentados.add(cotacao.mercado())) {
                 continue;
             }
             try {
-                String protocolo = exigirProtocolo(mercado.comprar(lote, cotacao.precosUnitarios()));
-                return new CompraDaRodada(cotacao, protocolo);
+                return tentarCompra(cotacao, lote);
             } catch (MercadoIndisponivelException e) {
                 e.printStackTrace();
             } catch (ProtocoloAusenteException e) {
@@ -114,11 +112,13 @@ public class SistemaCompras {
         return new CompraDaRodada(melhorCotacao, null);
     }
 
-    private static String exigirProtocolo(String protocolo) throws ProtocoloAusenteException {
+    private static CompraDaRodada tentarCompra(Cotacao cotacao, Map<String, Integer> lote)
+            throws MercadoIndisponivelException, ProtocoloAusenteException {
+        String protocolo = cotacao.mercado().comprar(lote, cotacao.precosUnitarios());
         if (protocolo == null) {
             throw new ProtocoloAusenteException();
         }
-        return protocolo;
+        return new CompraDaRodada(cotacao, protocolo);
     }
 
     private static final class ProtocoloAusenteException extends Exception {}
