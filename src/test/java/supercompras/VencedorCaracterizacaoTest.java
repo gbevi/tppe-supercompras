@@ -66,4 +66,22 @@ public class VencedorCaracterizacaoTest {
         assertEquals(1, minusculo.chamadasComprar());
         assertEquals(0, maiusculo.chamadasComprar());
     }
+
+    @Test
+    public void empateEscolheNomeMaiusculoQuandoEleEstaPrimeiro() {
+        MercadoFake minusculo = new MercadoFake("a")
+                .preco("LEI-0001", "1.00").frete("0.00");
+        MercadoFake maiusculo = new MercadoFake("B")
+                .preco("LEI-0001", "1.00").frete("0.00");
+        // Inverte a ordem dos mesmos nomes, mantendo preços e fretes iguais.
+        sistema = new SistemaCompras(List.of(maiusculo, minusculo), repositorio);
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        // A mudança do vencedor mostra que a ordem da lista decide o empate.
+        assertEquals("B", resultado.getMercadoVencedor());
+        assertEquals(0, minusculo.chamadasComprar());
+        assertEquals(1, maiusculo.chamadasComprar());
+    }
 }
