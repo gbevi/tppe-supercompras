@@ -2,11 +2,13 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
 import org.junit.Test;
 
 /**
@@ -176,5 +178,108 @@ public class MercadoHostilTest {
 
         assertEquals("Inflador", resultado.getMercadoVencedor());
         assertEquals(Map.of("LEI-0001", new BigDecimal("3.00")), captura.precosNaCompra);
+    }
+
+    @Test
+    public void mercadoQueTentaAlterarLoteAoCotarEhDesqualificadoELotePermaneceIntacto() {
+        class Contadores {
+            int chamadasFrete;
+            int chamadasComprar;
+        }
+        Contadores contadores = new Contadores();
+
+        Mercado invasor = new Mercado() {
+            @Override
+            public String nome() {
+                return "InvasorCotacao";
+            }
+
+            @Override
+            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens) {
+                itens.put(MercadoFake.SKU_INVASOR, 999);
+                return Map.of("LEI-0001", new BigDecimal("1.00"));
+            }
+
+            @Override
+            public BigDecimal frete(Map<String, Integer> itens) {
+                contadores.chamadasFrete++;
+                return BigDecimal.ZERO;
+            }
+
+            @Override
+            public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
+                contadores.chamadasComprar++;
+                return "P-INV";
+            }
+        };
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(invasor, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 2));
+
+        try (CapturaDeLog log = new CapturaDeLog()) {
+            ResultadoRodada resultado = sistema.fecharRodada();
+
+            assertEquals("Valido", resultado.getMercadoVencedor());
+            assertEquals(0, contadores.chamadasFrete);
+            assertEquals(0, contadores.chamadasComprar);
+            assertEquals(Map.of("LEI-0001", 2), valido.loteRecebidoNaCotacao());
+            assertEquals(Map.of("LEI-0001", 2), valido.loteRecebidoNaCompra());
+            assertEquals(1, log.registrosNoMinimo(Level.WARNING).size());
+            assertTrue(log.todosEmUmaLinha());
+        }
+    }
+
+    @Test
+    public void mercadoQueTentaAlterarLoteNoFreteEhDesqualificadoELotePermaneceIntacto() {
+        class Contadores {
+            int chamadasComprar;
+        }
+        Contadores contadores = new Contadores();
+
+        Mercado invasorNoFrete = new Mercado() {
+            @Override
+            public String nome() {
+                return "InvasorFrete";
+            }
+
+            @Override
+            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens) {
+                return Map.of("LEI-0001", new BigDecimal("1.00"));
+            }
+
+            @Override
+            public BigDecimal frete(Map<String, Integer> itens) {
+                itens.put(MercadoFake.SKU_INVASOR, 999);
+                return BigDecimal.ZERO;
+            }
+
+            @Override
+            public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
+                contadores.chamadasComprar++;
+                return "P-INV";
+            }
+        };
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(invasorNoFrete, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 2));
+
+        try (CapturaDeLog log = new CapturaDeLog()) {
+            ResultadoRodada resultado = sistema.fecharRodada();
+
+            assertEquals("Valido", resultado.getMercadoVencedor());
+            assertEquals(0, contadores.chamadasComprar);
+            assertEquals(Map.of("LEI-0001", 2), valido.loteRecebidoNaCotacao());
+            assertEquals(Map.of("LEI-0001", 2), valido.loteRecebidoNaCompra());
+            assertEquals(1, log.registrosNoMinimo(Level.WARNING).size());
+            assertTrue(log.todosEmUmaLinha());
+        }
     }
 }
