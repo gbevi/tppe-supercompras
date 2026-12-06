@@ -38,6 +38,25 @@ public class CompraComFailoverTest {
         assertEquals("P-B", resultado.getProtocolo());
     }
 
+    @Test
+    public void tentaComprarUmaVezDeMercadoCadastradoDuasVezes() {
+        MercadoFake repetido = new MercadoFake("Mais barato")
+                .preco("LEI-0001", "5.00")
+                .falhaAoComprar(new MercadoIndisponivelException("fora do ar"));
+        MercadoFake alternativa = new MercadoFake("Alternativa")
+                .preco("LEI-0001", "6.00")
+                .protocolo("P-ALTERNATIVA");
+        SistemaCompras sistema = new SistemaCompras(List.of(repetido, alternativa, repetido),
+                new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("O mesmo mercado deve receber uma única tentativa de compra", 1, repetido.chamadasComprar());
+        assertEquals(1, alternativa.chamadasComprar());
+        assertEquals("P-ALTERNATIVA", resultado.getProtocolo());
+    }
+
     private record MercadoComRegistroDeTentativas(MercadoFake mercado, List<String> tentativas)
             implements Mercado {
 
