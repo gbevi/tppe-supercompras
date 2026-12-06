@@ -80,7 +80,7 @@ public class SistemaCompras {
         List<ListaDeCompras> listasOrdenadas = listas.values().stream()
                 .sorted(Comparator.comparing(ListaDeCompras::compradorId))
                 .toList();
-        RuntimeException primeiraFalha = null;
+        PersistenciaException falhaNaPersistencia = null;
         // divide entre os compradores
         for (ListaDeCompras lista : listasOrdenadas) {
             double f = freteLote.doubleValue() / listas.size();
@@ -90,13 +90,18 @@ public class SistemaCompras {
             try {
                 repo.salvar(p);
             } catch (RuntimeException falha) {
-                if (primeiraFalha == null) {
-                    primeiraFalha = falha;
+                if (falhaNaPersistencia == null) {
+                    falhaNaPersistencia = new PersistenciaException(
+                            "Falha ao salvar pedidos do mercado %s com protocolo %s"
+                                    .formatted(nomeVencedor, protocolo),
+                            falha);
+                } else {
+                    falhaNaPersistencia.addSuppressed(falha);
                 }
             }
         }
-        if (primeiraFalha != null) {
-            throw primeiraFalha;
+        if (falhaNaPersistencia != null) {
+            throw falhaNaPersistencia;
         }
         return new ResultadoRodada(nomeVencedor, protocolo,
                 BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0), pedidos);
