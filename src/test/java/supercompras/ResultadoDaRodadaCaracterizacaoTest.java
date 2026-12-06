@@ -154,4 +154,21 @@ public class ResultadoDaRodadaCaracterizacaoTest {
         assertEquals(0, indisponivel.chamadasComprar());
         assertTrue(repositorioDaRodada.tentativas().isEmpty());
     }
+
+    @Test
+    public void primeiraFalhaAoSalvarInterrompeOsPedidosRestantes() {
+        MercadoFake mercado = new MercadoFake("Mercado").preco("LEI-0001", "5.00");
+        RepositorioEmMemoria repositorioDaRodada = new RepositorioEmMemoria().falhaAoSalvar("ana");
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repositorioDaRodada);
+        Map<String, Integer> itens = Map.of("LEI-0001", 1);
+        sistema.receberLista("ana", itens);
+        sistema.receberLista("bia", itens);
+        sistema.receberLista("caio", itens);
+
+        assertThrows(PersistenciaException.class, sistema::fecharRodada);
+
+        assertEquals(List.of("ana"),
+                repositorioDaRodada.tentativas().stream().map(Pedido::getCompradorId).toList());
+        assertEquals(0, repositorioDaRodada.salvos().size());
+    }
 }
