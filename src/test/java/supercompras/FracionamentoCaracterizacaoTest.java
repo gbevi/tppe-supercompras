@@ -44,7 +44,7 @@ public class FracionamentoCaracterizacaoTest {
     }
 
     @Test
-    public void pedidosEmOrdemDeInsercaoComEscalasVariaveis() {
+    public void pedidosEmOrdemDeCompradorComEscalasVariaveis() {
         // Arrange
         MercadoFake mercado = new MercadoFake("A")
                 .preco("LEI-0001", "10.00")
@@ -62,13 +62,13 @@ public class FracionamentoCaracterizacaoTest {
         // Act
         ResultadoRodada resultado = sistema.fecharRodada();
 
-        // Assert: ordem de inserção
+        // Assert: ordem crescente de comprador
         List<Pedido> pedidos = resultado.getPedidos();
 
         assertEquals(3, pedidos.size());
-        assertEquals("caio", pedidos.get(0).getCompradorId());
-        assertEquals("ana", pedidos.get(1).getCompradorId());
-        assertEquals("bia", pedidos.get(2).getCompradorId());
+        assertEquals("ana", pedidos.get(0).getCompradorId());
+        assertEquals("bia", pedidos.get(1).getCompradorId());
+        assertEquals("caio", pedidos.get(2).getCompradorId());
 
         // Assert: escala monetária do legado
         for (Pedido pedido : pedidos) {

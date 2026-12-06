@@ -77,13 +77,26 @@ public class SistemaCompras {
         BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
         double totalLote = 0;
         List<Pedido> pedidos = new ArrayList<>();
+        List<ListaDeCompras> listasOrdenadas = listas.values().stream()
+                .sorted(Comparator.comparing(ListaDeCompras::compradorId))
+                .toList();
+        RuntimeException primeiraFalha = null;
         // divide entre os compradores
-        for (ListaDeCompras lista : listas.values()) {
+        for (ListaDeCompras lista : listasOrdenadas) {
             double f = freteLote.doubleValue() / listas.size();
             Pedido p = montarPedido(lista, nomeVencedor, protocolo, melhorPrecos, f);
             totalLote += p.getSubtotal().doubleValue() + f;
             pedidos.add(p);
-            repo.salvar(p);
+            try {
+                repo.salvar(p);
+            } catch (RuntimeException falha) {
+                if (primeiraFalha == null) {
+                    primeiraFalha = falha;
+                }
+            }
+        }
+        if (primeiraFalha != null) {
+            throw primeiraFalha;
         }
         return new ResultadoRodada(nomeVencedor, protocolo,
                 BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0), pedidos);

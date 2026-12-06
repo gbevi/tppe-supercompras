@@ -2,7 +2,6 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertThrows;
 
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
@@ -98,22 +97,5 @@ public class ResultadoDaRodadaCaracterizacaoTest {
             itens.put((String) skuEQuantidade[i], (Integer) skuEQuantidade[i + 1]);
         }
         return itens;
-    }
-
-    @Test
-    public void primeiraFalhaAoSalvarInterrompeOsPedidosRestantes() {
-        MercadoFake mercado = new MercadoFake("Mercado").preco("LEI-0001", "5.00");
-        RepositorioEmMemoria repositorioDaRodada = new RepositorioEmMemoria().falhaAoSalvar("ana");
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repositorioDaRodada);
-        Map<String, Integer> itens = Map.of("LEI-0001", 1);
-        sistema.receberLista("ana", itens);
-        sistema.receberLista("bia", itens);
-        sistema.receberLista("caio", itens);
-
-        assertThrows(PersistenciaException.class, sistema::fecharRodada);
-
-        assertEquals(List.of("ana"),
-                repositorioDaRodada.tentativas().stream().map(Pedido::getCompradorId).toList());
-        assertEquals(0, repositorioDaRodada.salvos().size());
     }
 }
