@@ -15,6 +15,8 @@ public class SistemaCompras {
 
     private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
 
+    private static final double LIMITE_INICIAL_TOTAL_COTACAO = 999999999;
+
     private static final String SEGUNDA_LISTA = "lista de compras rejeitada: o comprador já enviou uma lista nesta rodada";
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
@@ -86,8 +88,7 @@ public class SistemaCompras {
 
     private Cotacao getMelhorCotacao(List<Cotacao> cotacoes) {
         Cotacao melhorCotacao = null;
-        final double MELHOR_TOTAL_INICIAL = 999999999;
-        double melhorTotal = MELHOR_TOTAL_INICIAL;
+        double melhorTotal = LIMITE_INICIAL_TOTAL_COTACAO;
         for (Cotacao cotacao : cotacoes) {
             // frete a gente soma depois
             if (cotacao.total() < melhorTotal) {
