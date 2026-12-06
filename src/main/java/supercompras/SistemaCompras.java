@@ -91,14 +91,25 @@ public class SistemaCompras {
 
         Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
         Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
-        String protocolo = null;
         try {
-            protocolo = vencedor.comprar(lote, melhorPrecos);
+            String protocolo = exigirProtocolo(vencedor.comprar(lote, melhorPrecos));
+            return new CompraDaRodada(melhorCotacao, protocolo);
+        } catch (ProtocoloAusenteException e) {
+            // O legado segue com protocolo nulo e sem registrar esse retorno.
         } catch (Exception e) {
             e.printStackTrace();
         }
-        return new CompraDaRodada(melhorCotacao, protocolo);
+        return new CompraDaRodada(melhorCotacao, null);
     }
+
+    private static String exigirProtocolo(String protocolo) throws ProtocoloAusenteException {
+        if (protocolo == null) {
+            throw new ProtocoloAusenteException();
+        }
+        return protocolo;
+    }
+
+    private static final class ProtocoloAusenteException extends Exception {}
 
     private record CompraDaRodada(Cotacao cotacao, String protocolo) {}
 
