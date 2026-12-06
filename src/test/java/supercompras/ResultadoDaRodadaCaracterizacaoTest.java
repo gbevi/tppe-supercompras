@@ -1,9 +1,14 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -97,5 +102,40 @@ public class ResultadoDaRodadaCaracterizacaoTest {
             itens.put((String) skuEQuantidade[i], (Integer) skuEQuantidade[i + 1]);
         }
         return itens;
+    }
+
+    @Test
+    public void soTentaOVencedorEContinuaComProtocoloNuloSeACompraFalhar() {
+        MercadoIndisponivelException falha = new MercadoIndisponivelException("mercado fora do ar");
+        MercadoFake vencedor = new MercadoFake("Mais barato")
+                .preco("LEI-0001", "5.00")
+                .frete("0.00")
+                .falhaAoComprar(falha);
+        MercadoFake alternativa = new MercadoFake("Alternativa")
+                .preco("LEI-0001", "6.00")
+                .frete("0.00")
+                .protocolo("P-ALTERNATIVA");
+        RepositorioEmMemoria repositorioDaRodada = new RepositorioEmMemoria();
+        SistemaCompras sistema = new SistemaCompras(List.of(alternativa, vencedor), repositorioDaRodada);
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        PrintStream erroOriginal = System.err;
+        ByteArrayOutputStream saidaDeErro = new ByteArrayOutputStream();
+        ResultadoRodada resultadoDaCompra;
+        try (PrintStream captura = new PrintStream(saidaDeErro, true, StandardCharsets.UTF_8)) {
+            System.setErr(captura);
+            resultadoDaCompra = sistema.fecharRodada();
+        } finally {
+            System.setErr(erroOriginal);
+        }
+
+        assertEquals(1, alternativa.chamadasCotar());
+        assertEquals(1, vencedor.chamadasComprar());
+        assertEquals(0, alternativa.chamadasComprar());
+        assertTrue(saidaDeErro.toString(StandardCharsets.UTF_8).contains(falha.toString()));
+        assertEquals("Mais barato", resultadoDaCompra.getMercadoVencedor());
+        assertNull(resultadoDaCompra.getProtocolo());
+        assertEquals(1, repositorioDaRodada.salvos().size());
+        assertNull(repositorioDaRodada.salvos().get(0).getProtocolo());
     }
 }
