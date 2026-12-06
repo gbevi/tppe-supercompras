@@ -15,6 +15,8 @@ public class SistemaCompras {
 
     private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
 
+    private static final double LIMITE_INICIAL_TOTAL_COTACAO = 999999999;
+
     private static final String SEGUNDA_LISTA = "lista de compras rejeitada: o comprador já enviou uma lista nesta rodada";
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
@@ -114,7 +116,7 @@ public class SistemaCompras {
     private static List<Cotacao> ordenarCotacoes(List<Cotacao> cotacoes) {
         // Mantém o total e o limite legados até a integração da RN-05.
         return cotacoes.stream()
-                .filter(cotacao -> cotacao.total() < 999999999)
+                .filter(cotacao -> cotacao.total() < LIMITE_INICIAL_TOTAL_COTACAO)
                 .sorted(Comparator.comparingDouble(Cotacao::total).thenComparing(Cotacao::nome))
                 .toList();
     }
