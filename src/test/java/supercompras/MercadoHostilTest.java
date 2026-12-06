@@ -437,4 +437,54 @@ public class MercadoHostilTest {
         assertEquals("VencedorUnico", resultado.getPedidos().get(0).getMercado());
         assertEquals(1, contadores.chamadasNome);
     }
+
+    @Test
+    public void nomeComQuebraDeLinhaCRouLFNaFalhaDeCotacaoMantemLogEmUmaLinha() {
+        MercadoFake comLf = new MercadoFake("Hostil\nGRAVE: compra forjada")
+                .falhaAoCotar(new MercadoIndisponivelException("erro\nsegunda linha forjada"));
+        MercadoFake comCr = new MercadoFake("HostilCR\rINFO: falso")
+                .preco("LEI-0001", "2.00")
+                .falhaNoFrete(new RuntimeException("frete\r\nforjado"));
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(comLf, comCr, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        try (CapturaDeLog log = new CapturaDeLog()) {
+            ResultadoRodada resultado = sistema.fecharRodada();
+
+            assertEquals("Valido", resultado.getMercadoVencedor());
+            assertEquals(2, log.registrosNoMinimo(Level.WARNING).size());
+            assertTrue(log.todosEmUmaLinha());
+        }
+    }
+
+    @Test
+    public void nomeComQuebraDeLinhaEmCotacaoInvalidaPorPrecoOuFreteMantemLogEmUmaLinha() {
+        MercadoFake precoInvalido = new MercadoFake("PrecoRuim\r\nGRAVE: injetado")
+                .preco("LEI-0001", "0.00")
+                .frete("1.00");
+        MercadoFake freteNegativo = new MercadoFake("FreteRuim\n\rADVERTENCIA: injetado")
+                .preco("LEI-0001", "3.00")
+                .frete("-1.00");
+        MercadoFake valido = new MercadoFake("Valido")
+                .preco("LEI-0001", "5.00")
+                .frete("2.00")
+                .protocolo("P-OK");
+
+        SistemaCompras sistema = new SistemaCompras(
+                List.of(precoInvalido, freteNegativo, valido), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        try (CapturaDeLog log = new CapturaDeLog()) {
+            ResultadoRodada resultado = sistema.fecharRodada();
+
+            assertEquals("Valido", resultado.getMercadoVencedor());
+            assertEquals(2, log.registrosNoMinimo(Level.WARNING).size());
+            assertTrue(log.todosEmUmaLinha());
+        }
+    }
 }
