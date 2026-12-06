@@ -84,7 +84,7 @@ final class Cotador {
     }
 
     private void registrarDesqualificacao(String nome, String motivo) {
-        String identificacao = (nome == null || nome.isBlank()) ? "<desconhecido>" : nome;
+        String identificacao = (nome == null || nome.isBlank()) ? "<desconhecido>" : LogSeguro.umaLinha(nome);
         LOGGER.warning("mercado desqualificado na cotação (" + identificacao + "): " + motivo);
     }
 }
