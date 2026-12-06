@@ -93,9 +93,14 @@ public class SistemaCompras {
 
     private CompraDaRodada comprarComFailover(List<Cotacao> cotacoesOrdenadas, Map<String, Integer> lote) {
         Cotacao melhorCotacao = cotacoesOrdenadas.isEmpty() ? null : cotacoesOrdenadas.get(0);
+        Set<Mercado> mercadosTentados = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Cotacao cotacao : cotacoesOrdenadas) {
+            Mercado mercado = cotacao.mercado();
+            if (!mercadosTentados.add(mercado)) {
+                continue;
+            }
             try {
-                String protocolo = exigirProtocolo(cotacao.mercado().comprar(lote, cotacao.precosUnitarios()));
+                String protocolo = exigirProtocolo(mercado.comprar(lote, cotacao.precosUnitarios()));
                 return new CompraDaRodada(cotacao, protocolo);
             } catch (MercadoIndisponivelException e) {
                 e.printStackTrace();
