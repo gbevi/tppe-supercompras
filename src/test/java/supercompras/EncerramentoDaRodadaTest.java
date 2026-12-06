@@ -1,7 +1,10 @@
 package supercompras;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -74,5 +77,26 @@ public class EncerramentoDaRodadaTest {
                 repositorio.tentativas().stream().map(Pedido::getCompradorId).toList());
         assertEquals(List.of("ana", "caio"),
                 repositorio.salvos().stream().map(Pedido::getCompradorId).toList());
+    }
+
+    @Test
+    public void agregaFalhasDePersistenciaComContextoDaCompra() {
+        PersistenciaException primeiraFalha = new PersistenciaException("falha ao salvar Ana", null);
+        IllegalStateException segundaFalha = new IllegalStateException("falha ao salvar Bia");
+        repositorio.falhaAoSalvar("ana", primeiraFalha).falhaAoSalvar("bia", segundaFalha);
+        Map<String, Integer> itens = Map.of("LEI-0001", 1);
+        sistema.receberLista("bia", itens);
+        sistema.receberLista("caio", itens);
+        sistema.receberLista("ana", itens);
+
+        PersistenciaException falha = assertThrows(PersistenciaException.class, sistema::fecharRodada);
+
+        assertEquals(List.of("ana", "bia", "caio"),
+                repositorio.tentativas().stream().map(Pedido::getCompradorId).toList());
+        assertEquals(List.of("caio"), repositorio.salvos().stream().map(Pedido::getCompradorId).toList());
+        assertTrue("A mensagem deve incluir o mercado confirmado", falha.getMessage().contains(mercado.nome()));
+        assertTrue("A mensagem deve incluir o protocolo da compra", falha.getMessage().contains("P-OK"));
+        assertSame(primeiraFalha, falha.getCause());
+        assertArrayEquals(new Throwable[] {segundaFalha}, falha.getSuppressed());
     }
 }
