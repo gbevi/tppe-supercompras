@@ -32,4 +32,28 @@ public class CompraAtaqueTest {
         assertEquals(0, alternativa.chamadasComprar());
         assertTrue(repositorio.tentativas().isEmpty());
     }
+
+    @Test
+    public void protocoloEmBrancoNaoChegaAoRepositorio() {
+        MercadoFake maisBarato = new MercadoFake("Mais barato")
+                .preco("LEI-0001", "5.00")
+                .protocolo("   ");
+        MercadoFake alternativa = new MercadoFake("Alternativa")
+                .preco("LEI-0001", "6.00")
+                .protocolo("P-ALTERNATIVA");
+        RepositorioEmMemoria repositorio = new RepositorioEmMemoria();
+        SistemaCompras sistema = new SistemaCompras(List.of(maisBarato, alternativa), repositorio);
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        sistema.fecharRodada();
+
+        assertEquals(1, maisBarato.chamadasComprar());
+        assertEquals(1, alternativa.chamadasComprar());
+        assertEquals(1, repositorio.tentativas().size());
+        assertEquals(1, repositorio.salvos().size());
+        Pedido pedido = repositorio.salvos().get(0);
+        assertEquals("Alternativa", pedido.getMercado());
+        assertEquals("P-ALTERNATIVA", pedido.getProtocolo());
+        assertEquals("P-ALTERNATIVA-ana", pedido.getId());
+    }
 }
