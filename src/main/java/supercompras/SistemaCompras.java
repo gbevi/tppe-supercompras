@@ -56,25 +56,11 @@ public class SistemaCompras {
         // pede cotacao pra todo mundo
         Cotador cotador = new Cotador();
         List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
-        Cotacao melhorCotacao = null;
-        double melhorTotal = 999999999;
-        for (Cotacao cotacao : cotacoes) {
-            // frete a gente soma depois
-            if (cotacao.total() < melhorTotal) {
-                melhorTotal = cotacao.total();
-                melhorCotacao = cotacao;
-            }
-        }
-        Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
+        CompraDaRodada compra = comprarComFailover(cotacoes, lote);
+        Cotacao melhorCotacao = compra.cotacao();
         String nomeVencedor = melhorCotacao != null ? melhorCotacao.nome() : null;
         Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
-        // compra
-        String protocolo = null;
-        try {
-            protocolo = vencedor.comprar(lote, melhorPrecos);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        String protocolo = compra.protocolo();
         BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
         double totalLote = 0;
         List<Pedido> pedidos = new ArrayList<>();
@@ -91,6 +77,30 @@ public class SistemaCompras {
         listas.clear();
         return r;
     }
+
+    // Nesta etapa, a compra ainda tenta apenas a melhor cotação.
+    private CompraDaRodada comprarComFailover(List<Cotacao> cotacoes, Map<String, Integer> lote) {
+        Cotacao melhorCotacao = null;
+        double melhorTotal = 999999999;
+        for (Cotacao cotacao : cotacoes) {
+            if (cotacao.total() < melhorTotal) {
+                melhorTotal = cotacao.total();
+                melhorCotacao = cotacao;
+            }
+        }
+
+        Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
+        Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
+        String protocolo = null;
+        try {
+            protocolo = vencedor.comprar(lote, melhorPrecos);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return new CompraDaRodada(melhorCotacao, protocolo);
+    }
+
+    private record CompraDaRodada(Cotacao cotacao, String protocolo) {}
 
     // monta o pedido de um comprador: valor de cada SKU, subtotal, parte do frete e total
     private Pedido montarPedido(ListaDeCompras lista, String nomeVencedor, String protocolo,
