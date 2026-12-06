@@ -24,58 +24,50 @@ public class SistemaCompras {
 
     /**
      * Recebe a lista de um comprador. Este {@code catch} é o ponto único de log da rejeição: as
-     * validações chamadas aqui (a da lista, a da segunda lista e, quando entrar, a do comprador
-     * pela RN-01) só lançam {@link EntradaInvalidaException} com mensagem genérica e não registram
-     * nada, para que cada rejeição gere exatamente um WARNING.
+     * validações chamadas aqui (a do comprador pela RN-01, a da segunda lista e a da lista) só
+     * lançam {@link EntradaInvalidaException} com mensagem genérica e não registram nada, para que
+     * cada rejeição gere exatamente um WARNING.
      */
     public void receberLista(String compradorId, Map<String, Integer> itens) {
         try {
             listas.put(compradorId, novaListaDaRodada(compradorId, itens));
         } catch (EntradaInvalidaException rejeicao) {
-            LOGGER.warning(rejeicao.getMessage());
+            registrarRejeicao(rejeicao);
             throw rejeicao;
         }
     }
 
+    private static void registrarRejeicao(EntradaInvalidaException rejeicao) {
+        LOGGER.warning(rejeicao.getMessage());
+    }
+
     /** Uma lista por comprador na rodada; o resto da RN-02 é de {@link ListaDeCompras}. */
     private ListaDeCompras novaListaDaRodada(String compradorId, Map<String, Integer> itens) {
-        if (listas.containsKey(compradorId)) {
+        String comprador = IdentificadorDeComprador.validado(compradorId);
+        if (listas.containsKey(comprador)) {
             throw new EntradaInvalidaException(SEGUNDA_LISTA);
         }
-        return ListaDeCompras.validada(compradorId, itens);
+        return ListaDeCompras.validada(comprador, itens);
     }
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
         Map<String, Integer> lote = agruparLote().itens();
         // pede cotacao pra todo mundo
-        Mercado vencedor = null;
+        Cotador cotador = new Cotador();
+        List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
+        Cotacao melhorCotacao = null;
         double melhorTotal = 999999999;
-        Map<String, BigDecimal> melhorPrecos = null;
-        for (Mercado m : mercados) {
-            double total = 0;
-            Map<String, BigDecimal> precos = null;
-            try {
-                precos = m.cotarPrecosUnitarios(lote);
-                for (String sku : lote.keySet()) {
-                    BigDecimal p = precos.get(sku);
-                    if (p == null) {
-                        total += 0;
-                    } else {
-                        total += p.doubleValue() * lote.get(sku);
-                    }
-                }
-                // frete a gente soma depois
-            } catch (Throwable t) {
-                System.out.println("erro no mercado " + m.nome());
-                continue;
-            }
-            if (total < melhorTotal) {
-                melhorTotal = total;
-                vencedor = m;
-                melhorPrecos = precos;
+        for (Cotacao cotacao : cotacoes) {
+            // frete a gente soma depois
+            if (cotacao.total() < melhorTotal) {
+                melhorTotal = cotacao.total();
+                melhorCotacao = cotacao;
             }
         }
+        Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
+        String nomeVencedor = melhorCotacao != null ? melhorCotacao.nome() : null;
+        Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
         // compra
         String protocolo = null;
         try {
@@ -83,30 +75,25 @@ public class SistemaCompras {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        String mercadoVencedor = vencedor.nome();
-        BigDecimal freteLote = null;
-        try {
-            freteLote = vencedor.frete(lote);
-        } catch (Exception e) {
-        }
+        BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
         double totalLote = 0;
         List<Pedido> pedidos = new ArrayList<>();
         // divide entre os compradores
         for (ListaDeCompras lista : listas.values()) {
             double f = freteLote.doubleValue() / listas.size();
-            Pedido p = montarPedido(lista, vencedor, protocolo, melhorPrecos, f);
+            Pedido p = montarPedido(lista, nomeVencedor, protocolo, melhorPrecos, f);
             totalLote += p.getSubtotal().doubleValue() + f;
             pedidos.add(p);
             repo.salvar(p);
         }
-        ResultadoRodada r = new ResultadoRodada(mercadoVencedor, protocolo,
+        ResultadoRodada r = new ResultadoRodada(nomeVencedor, protocolo,
                 BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0), pedidos);
         listas.clear();
         return r;
     }
 
     // monta o pedido de um comprador: valor de cada SKU, subtotal, parte do frete e total
-    private Pedido montarPedido(ListaDeCompras lista, Mercado vencedor, String protocolo,
+    private Pedido montarPedido(ListaDeCompras lista, String nomeVencedor, String protocolo,
                                 Map<String, BigDecimal> precos, double f) {
         String c = lista.compradorId();
         Map<String, Integer> l = lista.itens();
@@ -118,7 +105,7 @@ public class SistemaCompras {
             valores.put(sku, BigDecimal.valueOf(v));
             sub += v;
         }
-        return new Pedido(protocolo + "-" + c, c, vencedor.nome(), protocolo, l, valores,
+        return new Pedido(protocolo + "-" + c, c, nomeVencedor, protocolo, l, valores,
                 BigDecimal.valueOf(sub),
                 BigDecimal.valueOf(Math.round(f * 100) / 100.0),
                 BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
