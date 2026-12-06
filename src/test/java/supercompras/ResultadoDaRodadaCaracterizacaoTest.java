@@ -3,6 +3,7 @@ package supercompras;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -137,5 +138,20 @@ public class ResultadoDaRodadaCaracterizacaoTest {
         assertNull(resultadoDaCompra.getProtocolo());
         assertEquals(1, repositorioDaRodada.salvos().size());
         assertNull(repositorioDaRodada.salvos().get(0).getProtocolo());
+    }
+
+    @Test
+    public void fecharRodadaComListaPendenteESemCotacaoValidaLancaNullPointerException() {
+        MercadoFake indisponivel = new MercadoFake("Mercado indisponível")
+                .falhaAoCotar(new MercadoIndisponivelException("mercado fora do ar"));
+        RepositorioEmMemoria repositorioDaRodada = new RepositorioEmMemoria();
+        SistemaCompras sistema = new SistemaCompras(List.of(indisponivel), repositorioDaRodada);
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        assertThrows(NullPointerException.class, sistema::fecharRodada);
+
+        assertEquals(1, indisponivel.chamadasCotar());
+        assertEquals(0, indisponivel.chamadasComprar());
+        assertTrue(repositorioDaRodada.tentativas().isEmpty());
     }
 }
