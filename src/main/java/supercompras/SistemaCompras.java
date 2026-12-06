@@ -176,7 +176,12 @@ public class SistemaCompras {
         Map<String, BigDecimal> fretes =
                 Rateio.ratearFrete(freteLote, subtotais);
 
-        for (ListaDeCompras lista : listas.values()) {
+        List<ListaDeCompras> listasOrdenadas = new ArrayList<>(listas.values());
+
+        listasOrdenadas.sort(
+                Comparator.comparing(ListaDeCompras::compradorId));
+
+        for (ListaDeCompras lista : listasOrdenadas) {
             String comprador = lista.compradorId();
 
             Pedido p = montarPedido(

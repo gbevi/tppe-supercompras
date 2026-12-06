@@ -49,7 +49,7 @@ public class FracionamentoCaracterizacaoTest {
         }
 
         @Test
-        public void pedidosEmOrdemDeInsercaoComEscalaDois() {
+        public void pedidosOrdenadosPorCompradorComEscalaDois() {
                 // Arrange
                 MercadoFake mercado = new MercadoFake("A")
                         .preco("LEI-0001", "10.00")
@@ -67,13 +67,13 @@ public class FracionamentoCaracterizacaoTest {
                 // Act
                 ResultadoRodada resultado = sistema.fecharRodada();
 
-                // Assert: ordem de inserção
+                // Assert: ordem crescente de identificador conforme RN-09
                 List<Pedido> pedidos = resultado.getPedidos();
 
                 assertEquals(3, pedidos.size());
-                assertEquals("caio", pedidos.get(0).getCompradorId());
-                assertEquals("ana", pedidos.get(1).getCompradorId());
-                assertEquals("bia", pedidos.get(2).getCompradorId());
+                assertEquals("ana", pedidos.get(0).getCompradorId());
+                assertEquals("bia", pedidos.get(1).getCompradorId());
+                assertEquals("caio", pedidos.get(2).getCompradorId());
 
                 // Assert: escala monetária conforme RN-09
                 for (Pedido pedido : pedidos) {
