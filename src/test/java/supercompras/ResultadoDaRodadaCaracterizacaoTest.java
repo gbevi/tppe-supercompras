@@ -106,7 +106,7 @@ public class ResultadoDaRodadaCaracterizacaoTest {
     }
 
     @Test
-    public void soTentaOVencedorEContinuaComProtocoloNuloSeACompraFalhar() {
+    public void continuaComProtocoloNuloSeTodosOsMercadosRecusaremACompra() {
         MercadoIndisponivelException falha = new MercadoIndisponivelException("mercado fora do ar");
         MercadoFake vencedor = new MercadoFake("Mais barato")
                 .preco("LEI-0001", "5.00")
@@ -115,7 +115,7 @@ public class ResultadoDaRodadaCaracterizacaoTest {
         MercadoFake alternativa = new MercadoFake("Alternativa")
                 .preco("LEI-0001", "6.00")
                 .frete("0.00")
-                .protocolo("P-ALTERNATIVA");
+                .falhaAoComprar(new MercadoIndisponivelException("alternativa fora do ar"));
         RepositorioEmMemoria repositorioDaRodada = new RepositorioEmMemoria();
         SistemaCompras sistema = new SistemaCompras(List.of(alternativa, vencedor), repositorioDaRodada);
         sistema.receberLista("ana", Map.of("LEI-0001", 1));
@@ -132,7 +132,7 @@ public class ResultadoDaRodadaCaracterizacaoTest {
 
         assertEquals(1, alternativa.chamadasCotar());
         assertEquals(1, vencedor.chamadasComprar());
-        assertEquals(0, alternativa.chamadasComprar());
+        assertEquals(1, alternativa.chamadasComprar());
         assertTrue(saidaDeErro.toString(StandardCharsets.UTF_8).contains(falha.toString()));
         assertEquals("Mais barato", resultadoDaCompra.getMercadoVencedor());
         assertNull(resultadoDaCompra.getProtocolo());

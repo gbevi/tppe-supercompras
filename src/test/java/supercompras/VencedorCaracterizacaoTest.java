@@ -11,11 +11,10 @@ import org.junit.Before;
 import org.junit.Test;
 
 /**
- * Caracterização da escolha do vencedor no legado (issue #16).
+ * Escolha do vencedor a partir da caracterização da issue #16.
  *
- * <p>Registra o limite artificial e o desempate pela ordem dos mercados.
- * As expectativas serão atualizadas conforme RN-05 e RN-06 forem corrigidas
- * na frente C (issue #18).
+ * <p>O limite artificial segue até a RN-05. A ordem de compra da RN-08 já aplica
+ * o desempate por nome aos totais disponíveis.
  */
 public class VencedorCaracterizacaoTest {
 
@@ -50,7 +49,7 @@ public class VencedorCaracterizacaoTest {
     }
 
     @Test
-    public void empateEscolheNomeMinusculoQuandoEleEstaPrimeiro() {
+    public void empateEscolheMenorNomeMesmoQuandoEleEstaDepois() {
         MercadoFake minusculo = new MercadoFake("a")
                 .preco("LEI-0001", "1.00").frete("0.00");
         MercadoFake maiusculo = new MercadoFake("B")
@@ -61,14 +60,13 @@ public class VencedorCaracterizacaoTest {
 
         ResultadoRodada resultado = sistema.fecharRodada();
 
-        // No empate, o legado compra apenas do primeiro mercado da lista.
-        assertEquals("a", resultado.getMercadoVencedor());
-        assertEquals(1, minusculo.chamadasComprar());
-        assertEquals(0, maiusculo.chamadasComprar());
+        assertEquals("B", resultado.getMercadoVencedor());
+        assertEquals(0, minusculo.chamadasComprar());
+        assertEquals(1, maiusculo.chamadasComprar());
     }
 
     @Test
-    public void empateEscolheNomeMaiusculoQuandoEleEstaPrimeiro() {
+    public void empateEscolheMenorNomeQuandoEleEstaPrimeiro() {
         MercadoFake minusculo = new MercadoFake("a")
                 .preco("LEI-0001", "1.00").frete("0.00");
         MercadoFake maiusculo = new MercadoFake("B")
@@ -79,7 +77,6 @@ public class VencedorCaracterizacaoTest {
 
         ResultadoRodada resultado = sistema.fecharRodada();
 
-        // A mudança do vencedor mostra que a ordem da lista decide o empate.
         assertEquals("B", resultado.getMercadoVencedor());
         assertEquals(0, minusculo.chamadasComprar());
         assertEquals(1, maiusculo.chamadasComprar());

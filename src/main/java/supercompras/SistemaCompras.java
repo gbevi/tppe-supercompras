@@ -82,26 +82,25 @@ public class SistemaCompras {
                 BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0), pedidos);
     }
 
-    // Nesta etapa, a compra ainda tenta apenas a melhor cotação.
     private CompraDaRodada comprarComFailover(List<Cotacao> cotacoes, Map<String, Integer> lote) {
-        Cotacao melhorCotacao = null;
-        double melhorTotal = 999999999;
-        for (Cotacao cotacao : cotacoes) {
-            if (cotacao.total() < melhorTotal) {
-                melhorTotal = cotacao.total();
-                melhorCotacao = cotacao;
+        // Mantém o total e o limite legados até a integração da RN-05.
+        List<Cotacao> cotacoesOrdenadas = cotacoes.stream()
+                .filter(cotacao -> cotacao.total() < 999999999)
+                .sorted(Comparator.comparingDouble(Cotacao::total).thenComparing(Cotacao::nome))
+                .toList();
+        Cotacao melhorCotacao = cotacoesOrdenadas.isEmpty() ? null : cotacoesOrdenadas.get(0);
+        for (Cotacao cotacao : cotacoesOrdenadas) {
+            try {
+                String protocolo = exigirProtocolo(cotacao.mercado().comprar(lote, cotacao.precosUnitarios()));
+                return new CompraDaRodada(cotacao, protocolo);
+            } catch (MercadoIndisponivelException e) {
+                e.printStackTrace();
+            } catch (ProtocoloAusenteException e) {
+                return new CompraDaRodada(cotacao, null);
+            } catch (Exception e) {
+                e.printStackTrace();
+                return new CompraDaRodada(cotacao, null);
             }
-        }
-
-        Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
-        Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
-        try {
-            String protocolo = exigirProtocolo(vencedor.comprar(lote, melhorPrecos));
-            return new CompraDaRodada(melhorCotacao, protocolo);
-        } catch (ProtocoloAusenteException e) {
-            // O legado segue com protocolo nulo e sem registrar esse retorno.
-        } catch (Exception e) {
-            e.printStackTrace();
         }
         return new CompraDaRodada(melhorCotacao, null);
     }
