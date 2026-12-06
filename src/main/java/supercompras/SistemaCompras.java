@@ -56,7 +56,7 @@ public class SistemaCompras {
         // pede cotacao pra todo mundo
         Cotador cotador = new Cotador();
         List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
-        Cotacao melhorCotacao = getMelhorTotal(cotacoes);
+        Cotacao melhorCotacao = getMelhorCotacao(cotacoes);
         Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
         String nomeVencedor = melhorCotacao != null ? melhorCotacao.nome() : null;
         Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
@@ -84,7 +84,7 @@ public class SistemaCompras {
         return r;
     }
 
-    private Cotacao getMelhorTotal(List<Cotacao> cotacoes) {
+    private Cotacao getMelhorCotacao(List<Cotacao> cotacoes) {
         Cotacao melhorCotacao = null;
         final double MELHOR_TOTAL_INICIAL = 999999999;
         double melhorTotal = MELHOR_TOTAL_INICIAL;
