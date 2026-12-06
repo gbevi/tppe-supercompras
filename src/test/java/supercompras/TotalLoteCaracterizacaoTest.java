@@ -16,9 +16,9 @@ public class TotalLoteCaracterizacaoTest {
     @Parameterized.Parameters(name = "{0}")
     public static Object[][] dados() {
         return new Object[][] {
-            {"Perda de centavos", "0.10", "3.09", "3.1"},
-            {"Criacao de centavos", "0.11", "3.12", "3.11"},
-            {"Conservacao de centavos", "0.12", "3.12", "3.12"}
+            {"Conservacao com frete de 10 centavos", "0.10", "3.10", "3.10"},
+            {"Conservacao com frete de 11 centavos", "0.11", "3.11", "3.11"},
+            {"Conservacao com frete de 12 centavos", "0.12", "3.12", "3.12"}
         };
     }
 
@@ -40,7 +40,7 @@ public class TotalLoteCaracterizacaoTest {
     }
 
     @Test
-    public void caracterizaCalculoDoTotalLote() {
+    public void verificaConservacaoDoTotalLote() {
         // Arrange
         MercadoFake mercado = new MercadoFake("A")
                 .preco("LEI-0001", "1.00")

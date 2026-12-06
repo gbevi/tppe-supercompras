@@ -14,78 +14,83 @@ import org.junit.Test;
  */
 public class FracionamentoCaracterizacaoTest {
 
-    @Test
-    public void freteDivididoIgualmenteEntreCompradores() {
-        // Arrange
-        MercadoFake mercado = new MercadoFake("A")
-                .preco("LEI-0001", "10.00")
-                .frete("30.00")
-                .protocolo("P-A");
+        @Test
+        public void freteDivididoProporcionalmenteAoSubtotal() {
+                // Arrange
+                MercadoFake mercado = new MercadoFake("A")
+                        .preco("LEI-0001", "10.00")
+                        .frete("30.00")
+                        .protocolo("P-A");
 
-        SistemaCompras sistema = new SistemaCompras(
-                List.of(mercado),
-                new RepositorioEmMemoria());
+                SistemaCompras sistema = new SistemaCompras(
+                        List.of(mercado),
+                        new RepositorioEmMemoria());
 
-        sistema.receberLista("ana", Map.of("LEI-0001", 1));
-        sistema.receberLista("bia", Map.of("LEI-0001", 2));
-        sistema.receberLista("caio", Map.of("LEI-0001", 3));
+                sistema.receberLista("ana", Map.of("LEI-0001", 1));
+                sistema.receberLista("bia", Map.of("LEI-0001", 2));
+                sistema.receberLista("caio", Map.of("LEI-0001", 3));
 
-        // Act
-        ResultadoRodada resultado = sistema.fecharRodada();
+                // Act
+                ResultadoRodada resultado = sistema.fecharRodada();
 
-        // Assert
-        assertEquals(3, resultado.getPedidos().size());
+                // Assert
+                assertEquals(3, resultado.getPedidos().size());
 
-        for (Pedido pedido : resultado.getPedidos()) {
-            assertEquals(
-                    new BigDecimal("10.0"),
-                    pedido.getFrete());
+                Map<String, BigDecimal> fretesEsperados = Map.of(
+                        "ana", new BigDecimal("5.00"),
+                        "bia", new BigDecimal("10.00"),
+                        "caio", new BigDecimal("15.00"));
+
+                for (Pedido pedido : resultado.getPedidos()) {
+                assertEquals(
+                        fretesEsperados.get(pedido.getCompradorId()),
+                        pedido.getFrete());
+                }
         }
-    }
 
-    @Test
-    public void pedidosEmOrdemDeInsercaoComEscalasVariaveis() {
-        // Arrange
-        MercadoFake mercado = new MercadoFake("A")
-                .preco("LEI-0001", "10.00")
-                .frete("0.00")
-                .protocolo("P-A");
+        @Test
+        public void pedidosEmOrdemDeInsercaoComEscalaDois() {
+                // Arrange
+                MercadoFake mercado = new MercadoFake("A")
+                        .preco("LEI-0001", "10.00")
+                        .frete("0.00")
+                        .protocolo("P-A");
 
-        SistemaCompras sistema = new SistemaCompras(
-                List.of(mercado),
-                new RepositorioEmMemoria());
+                SistemaCompras sistema = new SistemaCompras(
+                        List.of(mercado),
+                        new RepositorioEmMemoria());
 
-        sistema.receberLista("caio", Map.of("LEI-0001", 1));
-        sistema.receberLista("ana", Map.of("LEI-0001", 1));
-        sistema.receberLista("bia", Map.of("LEI-0001", 1));
+                sistema.receberLista("caio", Map.of("LEI-0001", 1));
+                sistema.receberLista("ana", Map.of("LEI-0001", 1));
+                sistema.receberLista("bia", Map.of("LEI-0001", 1));
 
-        // Act
-        ResultadoRodada resultado = sistema.fecharRodada();
+                // Act
+                ResultadoRodada resultado = sistema.fecharRodada();
 
-        // Assert: ordem de inserção
-        List<Pedido> pedidos = resultado.getPedidos();
+                // Assert: ordem de inserção
+                List<Pedido> pedidos = resultado.getPedidos();
 
-        assertEquals(3, pedidos.size());
-        assertEquals("caio", pedidos.get(0).getCompradorId());
-        assertEquals("ana", pedidos.get(1).getCompradorId());
-        assertEquals("bia", pedidos.get(2).getCompradorId());
+                assertEquals(3, pedidos.size());
+                assertEquals("caio", pedidos.get(0).getCompradorId());
+                assertEquals("ana", pedidos.get(1).getCompradorId());
+                assertEquals("bia", pedidos.get(2).getCompradorId());
 
-        // Assert: escala monetária do legado
-        for (Pedido pedido : pedidos) {
+                // Assert: escala monetária conforme RN-09
+                for (Pedido pedido : pedidos) {
                 assertEquals(new BigDecimal("10.00"),
                         pedido.getValoresPorSku().get("LEI-0001"));
 
-                assertEquals(new BigDecimal("10.0"),
+                assertEquals(new BigDecimal("10.00"),
                         pedido.getSubtotal());
 
-                assertEquals(new BigDecimal("0.0"),
+                assertEquals(new BigDecimal("0.00"),
                         pedido.getFrete());
 
-                assertEquals(new BigDecimal("10.0"),
+                assertEquals(new BigDecimal("10.00"),
                         pedido.getTotal());
-        }
+                }
 
-        assertEquals(new BigDecimal("30.0"),
-                resultado.getTotalLote());
-    }
+                assertEquals(new BigDecimal("30.00"),
+                        resultado.getTotalLote());
+        }
 }
