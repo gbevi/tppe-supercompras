@@ -41,8 +41,15 @@ final class RateioMaiorResto {
 
         List<String> compradores = new ArrayList<>(pesos.keySet());
 
-        compradores.sort(
-                (a, b) -> Long.compare(restos.get(b), restos.get(a)));
+        compradores.sort((a, b) -> {
+            int comparacao = Long.compare(restos.get(b), restos.get(a));
+
+            if (comparacao != 0) {
+                return comparacao;
+            }
+
+            return a.compareTo(b);
+        });
 
         for (int i = 0; i < centavosRestantes; i++) {
             String comprador = compradores.get(i);
