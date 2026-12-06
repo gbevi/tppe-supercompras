@@ -52,6 +52,9 @@ public class SistemaCompras {
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
+        if (listas.isEmpty()) {
+            throw new IllegalStateException("Não há listas de compras pendentes");
+        }
         Map<String, Integer> lote = agruparLote().itens();
         // pede cotacao pra todo mundo
         Cotador cotador = new Cotador();

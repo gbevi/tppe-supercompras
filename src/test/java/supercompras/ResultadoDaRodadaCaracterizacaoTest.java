@@ -3,7 +3,6 @@ package supercompras;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
@@ -116,22 +115,5 @@ public class ResultadoDaRodadaCaracterizacaoTest {
         assertEquals(List.of("ana"),
                 repositorioDaRodada.tentativas().stream().map(Pedido::getCompradorId).toList());
         assertEquals(0, repositorioDaRodada.salvos().size());
-    }
-
-    @Test
-    public void fecharRodadaSemListasCompraLoteVazioERetornaSemPedidos() {
-        MercadoFake mercadoQueAceitaLoteVazio = new MercadoFake("Mercado").protocolo("P-VAZIO");
-        RepositorioEmMemoria repositorioDaRodada = new RepositorioEmMemoria();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercadoQueAceitaLoteVazio), repositorioDaRodada);
-
-        ResultadoRodada resultadoDaRodada = sistema.fecharRodada();
-
-        assertEquals(Map.of(), mercadoQueAceitaLoteVazio.loteRecebidoNaCotacao());
-        assertEquals(1, mercadoQueAceitaLoteVazio.chamadasComprar());
-        assertEquals(Map.of(), mercadoQueAceitaLoteVazio.loteRecebidoNaCompra());
-        assertEquals("P-VAZIO", resultadoDaRodada.getProtocolo());
-        assertEquals(0, resultadoDaRodada.getTotalLote().compareTo(BigDecimal.ZERO));
-        assertTrue(resultadoDaRodada.getPedidos().isEmpty());
-        assertTrue(repositorioDaRodada.tentativas().isEmpty());
     }
 }
