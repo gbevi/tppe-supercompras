@@ -56,6 +56,9 @@ public class SistemaCompras {
         // pede cotacao pra todo mundo
         Cotador cotador = new Cotador();
         List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
+        if (cotacoes.isEmpty()) {
+            throw new SemCotacaoValidaException("Nenhum mercado apresentou uma cotação válida");
+        }
         List<Cotacao> cotacoesOrdenadas = ordenarCotacoes(cotacoes);
         CompraDaRodada compra = comprarComFailover(cotacoesOrdenadas, lote);
         ResultadoRodada resultado = persistirPedidos(compra);

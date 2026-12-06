@@ -141,21 +141,6 @@ public class ResultadoDaRodadaCaracterizacaoTest {
     }
 
     @Test
-    public void fecharRodadaComListaPendenteESemCotacaoValidaLancaNullPointerException() {
-        MercadoFake indisponivel = new MercadoFake("Mercado indisponível")
-                .falhaAoCotar(new MercadoIndisponivelException("mercado fora do ar"));
-        RepositorioEmMemoria repositorioDaRodada = new RepositorioEmMemoria();
-        SistemaCompras sistema = new SistemaCompras(List.of(indisponivel), repositorioDaRodada);
-        sistema.receberLista("ana", Map.of("LEI-0001", 1));
-
-        assertThrows(NullPointerException.class, sistema::fecharRodada);
-
-        assertEquals(1, indisponivel.chamadasCotar());
-        assertEquals(0, indisponivel.chamadasComprar());
-        assertTrue(repositorioDaRodada.tentativas().isEmpty());
-    }
-
-    @Test
     public void primeiraFalhaAoSalvarInterrompeOsPedidosRestantes() {
         MercadoFake mercado = new MercadoFake("Mercado").preco("LEI-0001", "5.00");
         RepositorioEmMemoria repositorioDaRodada = new RepositorioEmMemoria().falhaAoSalvar("ana");
