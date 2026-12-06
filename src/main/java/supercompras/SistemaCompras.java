@@ -100,13 +100,10 @@ public class SistemaCompras {
             }
             try {
                 return tentarCompra(cotacao, lote);
-            } catch (MercadoIndisponivelException e) {
+            } catch (MercadoIndisponivelException | RuntimeException e) {
                 e.printStackTrace();
             } catch (ProtocoloAusenteException e) {
-                return new CompraDaRodada(cotacao, null);
-            } catch (Exception e) {
-                e.printStackTrace();
-                return new CompraDaRodada(cotacao, null);
+                // Sem confirmação, segue para a próxima cotação.
             }
         }
         return new CompraDaRodada(melhorCotacao, null);
@@ -115,7 +112,7 @@ public class SistemaCompras {
     private static CompraDaRodada tentarCompra(Cotacao cotacao, Map<String, Integer> lote)
             throws MercadoIndisponivelException, ProtocoloAusenteException {
         String protocolo = cotacao.mercado().comprar(lote, cotacao.precosUnitarios());
-        if (protocolo == null) {
+        if (protocolo == null || protocolo.isBlank()) {
             throw new ProtocoloAusenteException();
         }
         return new CompraDaRodada(cotacao, protocolo);
