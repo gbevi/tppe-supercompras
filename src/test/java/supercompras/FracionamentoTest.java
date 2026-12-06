@@ -95,4 +95,31 @@ public class FracionamentoTest {
         assertEquals(new BigDecimal("3.10"), soma);
         assertEquals(new BigDecimal("3.10"), resultado.getTotalLote());
     }
+
+    @Test
+    public void devolvePedidosOrdenadosPorIdentificadorDoComprador() {
+        MercadoFake mercado = new MercadoFake("A")
+                .preco("LEI-0001", "10.00")
+                .frete("0.00")
+                .protocolo("P-A");
+
+        SistemaCompras sistema = new SistemaCompras(
+                List.of(mercado),
+                new RepositorioEmMemoria());
+
+        sistema.receberLista("caio", Map.of("LEI-0001", 1));
+        sistema.receberLista("bia", Map.of("LEI-0001", 1));
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        List<String> compradores = resultado.getPedidos()
+                .stream()
+                .map(Pedido::getCompradorId)
+                .toList();
+
+        assertEquals(
+                List.of("ana", "bia", "caio"),
+                compradores);
+    }
 }
