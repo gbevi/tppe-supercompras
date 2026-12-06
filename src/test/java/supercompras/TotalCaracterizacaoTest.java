@@ -47,4 +47,19 @@ public class TotalCaracterizacaoTest {
         // O delta zero exige igualdade exata com o resultado esperado.
         assertEquals(0.30000000000000004, cotacao.get().total(), 0.0);
     }
+
+    @Test
+    public void cotacaoSomaLinhasSemArredondar() {
+        // Configura dois produtos que precisam de arredondamento.
+        mercado.preco("LEI-0001", "0.125")
+                .preco("CAF-0002", "0.125");
+        Map<String, Integer> itens = Map.of("LEI-0001", 1, "CAF-0002", 1);
+
+        // Consulta o total dos dois produtos antes de montar o pedido.
+        Optional<Cotacao> cotacao = new Cotador().cotar(mercado, itens);
+
+        assertTrue(cotacao.isPresent());
+        // Na cotação, o legado soma 0.125 + 0.125 diretamente.
+        assertEquals(0.25, cotacao.get().total(), 0.0);
+    }
 }
