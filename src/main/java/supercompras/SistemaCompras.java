@@ -57,7 +57,8 @@ public class SistemaCompras {
         Cotador cotador = new Cotador();
         List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
         Cotacao melhorCotacao = null;
-        double melhorTotal = 999999999;
+        final double MELHOR_TOTAL_INICIAL = 999999999;
+        double melhorTotal = MELHOR_TOTAL_INICIAL;
         for (Cotacao cotacao : cotacoes) {
             // frete a gente soma depois
             if (cotacao.total() < melhorTotal) {
