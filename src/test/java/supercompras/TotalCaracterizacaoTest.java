@@ -62,4 +62,19 @@ public class TotalCaracterizacaoTest {
         // Na cotação, o legado soma 0.125 + 0.125 diretamente.
         assertEquals(0.25, cotacao.get().total(), 0.0);
     }
+
+    @Test
+    public void rodadaSomaValoresArredondados() {
+        // Configura dois produtos que precisam de arredondamento.
+        mercado.preco("LEI-0001", "0.125")
+                .preco("CAF-0002", "0.125");
+        Map<String, Integer> itens = Map.of("LEI-0001", 1, "CAF-0002", 1);
+
+        // Envia a lista de Ana e executa a compra e a montagem do pedido.
+        sistema.receberLista("ana", itens);
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        // Ao montar o pedido, arredonda cada item para 0.13 e soma 0.26.
+        assertEquals(new BigDecimal("0.26"), resultado.getTotalLote());
+    }
 }
