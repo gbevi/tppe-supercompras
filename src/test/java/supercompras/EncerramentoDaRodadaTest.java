@@ -99,4 +99,22 @@ public class EncerramentoDaRodadaTest {
         assertSame(primeiraFalha, falha.getCause());
         assertArrayEquals(new Throwable[] {segundaFalha}, falha.getSuppressed());
     }
+
+    @Test
+    public void falhaDePersistenciaEncerraRodadaSemRepetirCompra() {
+        repositorio.falhaAoSalvar("ana");
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        assertThrows(PersistenciaException.class, sistema::fecharRodada);
+
+        assertEquals(1, mercado.chamadasComprar());
+        assertEquals(1, repositorio.tentativas().size());
+
+        repositorio.falhaAoSalvar("ana", null);
+        assertThrows(IllegalStateException.class, sistema::fecharRodada);
+        assertEquals(1, mercado.chamadasCotar());
+        assertEquals(1, mercado.chamadasComprar());
+        assertEquals(1, repositorio.tentativas().size());
+        assertTrue(repositorio.salvos().isEmpty());
+    }
 }
