@@ -95,7 +95,10 @@ public class SistemaCompras {
     }
 
     private CompraDaRodada comprarComFailover(List<Cotacao> cotacoesOrdenadas, Map<String, Integer> lote) {
-        Cotacao melhorCotacao = cotacoesOrdenadas.isEmpty() ? null : cotacoesOrdenadas.get(0);
+        if (cotacoesOrdenadas.isEmpty()) {
+            // Todas as cotações válidas ficaram acima ou no limite legado da ordenação.
+            return new CompraDaRodada(null, null);
+        }
         Set<Mercado> mercadosTentados = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Cotacao cotacao : cotacoesOrdenadas) {
             if (!mercadosTentados.add(cotacao.mercado())) {
@@ -109,7 +112,7 @@ public class SistemaCompras {
                 // Sem confirmação, segue para a próxima cotação.
             }
         }
-        return new CompraDaRodada(melhorCotacao, null);
+        throw new CompraNaoRealizadaException("Nenhum mercado confirmou a compra");
     }
 
     private static CompraDaRodada tentarCompra(Cotacao cotacao, Map<String, Integer> lote)
