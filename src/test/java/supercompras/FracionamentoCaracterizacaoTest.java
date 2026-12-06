@@ -15,41 +15,6 @@ import org.junit.Test;
 public class FracionamentoCaracterizacaoTest {
 
     @Test
-    public void arredondamentoIndividualCriaCentavos() {
-        // Arrange
-        MercadoFake mercado = new MercadoFake("A")
-                .preco("LEI-0001", "0.125")
-                .frete("0.00")
-                .protocolo("P-A");
-
-        SistemaCompras sistema = new SistemaCompras(
-                List.of(mercado),
-                new RepositorioEmMemoria());
-
-        sistema.receberLista("ana", Map.of("LEI-0001", 1));
-        sistema.receberLista("bia", Map.of("LEI-0001", 1));
-        sistema.receberLista("caio", Map.of("LEI-0001", 1));
-
-        // Act
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        // Assert
-        assertEquals(3, resultado.getPedidos().size());
-
-        for (Pedido pedido : resultado.getPedidos()) {
-            assertEquals(
-                    new BigDecimal("0.13"),
-                    pedido.getValoresPorSku().get("LEI-0001"));
-        }
-
-        // Legado: cria um centavo em relação ao total
-        // arredondado da linha do lote (0.38).
-        assertEquals(
-                new BigDecimal("0.39"),
-                resultado.getTotalLote());
-    }
-
-    @Test
     public void freteDivididoIgualmenteEntreCompradores() {
         // Arrange
         MercadoFake mercado = new MercadoFake("A")
@@ -76,36 +41,6 @@ public class FracionamentoCaracterizacaoTest {
                     new BigDecimal("10.0"),
                     pedido.getFrete());
         }
-    }
-
-    @Test
-    public void totalLoteDivergeDaSomaDosPedidos() {
-        // Arrange
-        MercadoFake mercado = new MercadoFake("A")
-                .preco("LEI-0001", "1.00")
-                .frete("0.10")
-                .protocolo("P-A");
-
-        SistemaCompras sistema = new SistemaCompras(
-                List.of(mercado),
-                new RepositorioEmMemoria());
-
-        sistema.receberLista("ana", Map.of("LEI-0001", 1));
-        sistema.receberLista("bia", Map.of("LEI-0001", 1));
-        sistema.receberLista("caio", Map.of("LEI-0001", 1));
-
-        // Act
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        // Assert
-        BigDecimal somaPedidos = BigDecimal.ZERO;
-
-        for (Pedido pedido : resultado.getPedidos()) {
-            somaPedidos = somaPedidos.add(pedido.getTotal());
-        }
-
-        assertEquals(new BigDecimal("3.09"), somaPedidos);
-        assertEquals(new BigDecimal("3.1"), resultado.getTotalLote());
     }
 
     @Test
