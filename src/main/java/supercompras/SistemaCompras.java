@@ -64,9 +64,13 @@ public class SistemaCompras {
         }
         List<Cotacao> cotacoesOrdenadas = ordenarCotacoes(cotacoes);
         CompraDaRodada compra = comprarComFailover(cotacoesOrdenadas, lote);
-        ResultadoRodada resultado = persistirPedidos(compra);
-        listas.clear();
-        return resultado;
+        try {
+            return persistirPedidos(compra);
+        } finally {
+            if (compra.protocolo() != null) {
+                listas.clear();
+            }
+        }
     }
 
     private ResultadoRodada persistirPedidos(CompraDaRodada compra) {
