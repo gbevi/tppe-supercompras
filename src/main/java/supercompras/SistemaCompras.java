@@ -15,6 +15,8 @@ public class SistemaCompras {
 
     private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
 
+    private static final double LIMITE_INICIAL_TOTAL_COTACAO = 999999999;
+
     private static final String SEGUNDA_LISTA = "lista de compras rejeitada: o comprador já enviou uma lista nesta rodada";
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
@@ -82,17 +84,22 @@ public class SistemaCompras {
                 BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0), pedidos);
     }
 
-    // Nesta etapa, a compra ainda tenta apenas a melhor cotação.
-    private CompraDaRodada comprarComFailover(List<Cotacao> cotacoes, Map<String, Integer> lote) {
+    private Cotacao getMelhorCotacao(List<Cotacao> cotacoes) {
         Cotacao melhorCotacao = null;
-        double melhorTotal = 999999999;
+        double melhorTotal = LIMITE_INICIAL_TOTAL_COTACAO;
         for (Cotacao cotacao : cotacoes) {
+            // frete a gente soma depois
             if (cotacao.total() < melhorTotal) {
                 melhorTotal = cotacao.total();
                 melhorCotacao = cotacao;
             }
         }
+        return melhorCotacao;
+    }
 
+    // Nesta etapa, a compra ainda tenta apenas a melhor cotação.
+    private CompraDaRodada comprarComFailover(List<Cotacao> cotacoes, Map<String, Integer> lote) {
+        Cotacao melhorCotacao = getMelhorCotacao(cotacoes);
         Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
         Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
         try {

@@ -76,11 +76,19 @@ final class Cotador {
             registrarDesqualificacao(nome, "frete nulo ou negativo");
             return Optional.empty();
         }
-        double total = 0;
-        for (String sku : lote.keySet()) {
-            total += precosDoLote.get(sku).doubleValue() * lote.get(sku);
-        }
+        double total = calcularTotal(precosDoLote, lote);
         return Optional.of(new Cotacao(mercado, nome, precosDoLote, frete, total));
+    }
+
+    private double calcularTotal(Map<String, BigDecimal> precosDoLote, Map<String, Integer> lote) {
+        double totalItens = 0;
+        for (String sku : lote.keySet()) {
+            double precoUnitario = precosDoLote.get(sku).doubleValue();
+            int quantidade = lote.get(sku);
+            double valorDaLinha = precoUnitario * quantidade;
+            totalItens += valorDaLinha;
+        }
+        return totalItens;
     }
 
     private void registrarDesqualificacao(String nome, String motivo) {
