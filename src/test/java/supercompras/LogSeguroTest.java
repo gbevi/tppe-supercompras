@@ -33,7 +33,7 @@ public class LogSeguroTest {
 
     @Test
     public void separadoresDeLinhaUnicodeNaoSobrevivem() {
-        for (String separador : List.of(" ", " ", "\u0085", "\u000B", "\u000C")) {
+        for (String separador : List.of("\u2028", "\u2029", "\u0085", "\u000B", "\u000C")) {
             assertSemCaractereInvisivel(LogSeguro.umaLinha("Mercado" + separador + "GRAVE: forjado"));
         }
     }
@@ -46,8 +46,8 @@ public class LogSeguroTest {
 
     @Test
     public void caracteresDeFormatacaoInvisiveisNaoSobrevivem() {
-        assertSemCaractereInvisivel(LogSeguro.umaLinha("Mercado ‮odagerga‬"));
-        assertSemCaractereInvisivel(LogSeguro.umaLinha("Merc​ado﻿"));
+        assertSemCaractereInvisivel(LogSeguro.umaLinha("Mercado \u202Eodagerga\u202C"));
+        assertSemCaractereInvisivel(LogSeguro.umaLinha("Merc\u200Bado\uFEFF"));
     }
 
     @Test
