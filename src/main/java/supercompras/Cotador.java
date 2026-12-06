@@ -40,7 +40,7 @@ final class Cotador {
             }
             BigDecimal frete = mercado.frete(lote);
             return validarCotacao(mercado, nome, precosDoLote, frete, lote);
-        } catch (Throwable t) {
+        } catch (MercadoIndisponivelException | RuntimeException e) {
             registrarDesqualificacao(nome, "falha ao consultar mercado");
             return Optional.empty();
         }
@@ -84,7 +84,7 @@ final class Cotador {
     }
 
     private void registrarDesqualificacao(String nome, String motivo) {
-        String identificacao = (nome == null || nome.isBlank()) ? "<desconhecido>" : nome;
+        String identificacao = (nome == null || nome.isBlank()) ? "<desconhecido>" : LogSeguro.umaLinha(nome);
         LOGGER.warning("mercado desqualificado na cotação (" + identificacao + "): " + motivo);
     }
 }

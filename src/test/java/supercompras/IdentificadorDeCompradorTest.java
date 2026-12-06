@@ -90,7 +90,7 @@ public class IdentificadorDeCompradorTest {
     public void identificadorComDigitosDeOutrosAlfabetosEhRejeitado() {
         assertRejeitado("ana١٢٣");
         assertRejeitado("ana१२३");
-        assertRejeitado("ana１２３");
+        assertRejeitado("ana\uFF11\uFF12\uFF13");
     }
 
     @Test
