@@ -77,8 +77,8 @@ public class ResultadoDaRodadaCaracterizacaoTest {
         Pedido bia = resultado.getPedidos().get(1);
 
         Map<String, BigDecimal> valoresDaAna = new LinkedHashMap<>();
-        valoresDaAna.put("LEI-0001", new BigDecimal("10.0"));
-        valoresDaAna.put("CAF-0003", new BigDecimal("7.5"));
+        valoresDaAna.put("LEI-0001", new BigDecimal("10.00"));
+        valoresDaAna.put("CAF-0003", new BigDecimal("7.50"));
         assertEquals(valoresDaAna, ana.getValoresPorSku());
         assertEquals(new BigDecimal("17.5"), ana.getSubtotal());
         assertEquals(new BigDecimal("5.0"), ana.getFrete());

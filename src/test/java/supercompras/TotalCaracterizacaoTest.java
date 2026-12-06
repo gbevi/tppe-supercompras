@@ -74,7 +74,7 @@ public class TotalCaracterizacaoTest {
         sistema.receberLista("ana", itens);
         ResultadoRodada resultado = sistema.fecharRodada();
 
-        // Ao montar o pedido, arredonda cada item para 0.13 e soma 0.26.
-        assertEquals(new BigDecimal("0.26"), resultado.getTotalLote());
+        // RN-07: cada linha é arredondada com HALF_EVEN antes do rateio.
+        assertEquals(new BigDecimal("0.24"), resultado.getTotalLote());
     }
 }

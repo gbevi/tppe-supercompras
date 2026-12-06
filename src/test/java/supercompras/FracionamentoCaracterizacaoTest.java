@@ -72,17 +72,17 @@ public class FracionamentoCaracterizacaoTest {
 
         // Assert: escala monetária do legado
         for (Pedido pedido : pedidos) {
-            assertEquals(new BigDecimal("10.0"),
-                    pedido.getValoresPorSku().get("LEI-0001"));
+                assertEquals(new BigDecimal("10.00"),
+                        pedido.getValoresPorSku().get("LEI-0001"));
 
-            assertEquals(new BigDecimal("10.0"),
-                    pedido.getSubtotal());
+                assertEquals(new BigDecimal("10.0"),
+                        pedido.getSubtotal());
 
-            assertEquals(new BigDecimal("0.0"),
-                    pedido.getFrete());
+                assertEquals(new BigDecimal("0.0"),
+                        pedido.getFrete());
 
-            assertEquals(new BigDecimal("10.0"),
-                    pedido.getTotal());
+                assertEquals(new BigDecimal("10.0"),
+                        pedido.getTotal());
         }
 
         assertEquals(new BigDecimal("30.0"),
