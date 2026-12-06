@@ -48,4 +48,22 @@ public class VencedorCaracterizacaoTest {
         assertTrue(repositorio.tentativas().isEmpty());
         assertTrue(repositorio.salvos().isEmpty());
     }
+
+    @Test
+    public void empateEscolheNomeMinusculoQuandoEleEstaPrimeiro() {
+        MercadoFake minusculo = new MercadoFake("a")
+                .preco("LEI-0001", "1.00").frete("0.00");
+        MercadoFake maiusculo = new MercadoFake("B")
+                .preco("LEI-0001", "1.00").frete("0.00");
+        // Coloca a primeiro e B depois, com preços e fretes iguais.
+        sistema = new SistemaCompras(List.of(minusculo, maiusculo), repositorio);
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        // No empate, o legado compra apenas do primeiro mercado da lista.
+        assertEquals("a", resultado.getMercadoVencedor());
+        assertEquals(1, minusculo.chamadasComprar());
+        assertEquals(0, maiusculo.chamadasComprar());
+    }
 }
