@@ -56,7 +56,8 @@ public class SistemaCompras {
         // pede cotacao pra todo mundo
         Cotador cotador = new Cotador();
         List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
-        CompraDaRodada compra = comprarComFailover(cotacoes, lote);
+        List<Cotacao> cotacoesOrdenadas = ordenarCotacoes(cotacoes);
+        CompraDaRodada compra = comprarComFailover(cotacoesOrdenadas, lote);
         ResultadoRodada resultado = persistirPedidos(compra);
         listas.clear();
         return resultado;
@@ -82,12 +83,15 @@ public class SistemaCompras {
                 BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0), pedidos);
     }
 
-    private CompraDaRodada comprarComFailover(List<Cotacao> cotacoes, Map<String, Integer> lote) {
+    private static List<Cotacao> ordenarCotacoes(List<Cotacao> cotacoes) {
         // Mantém o total e o limite legados até a integração da RN-05.
-        List<Cotacao> cotacoesOrdenadas = cotacoes.stream()
+        return cotacoes.stream()
                 .filter(cotacao -> cotacao.total() < 999999999)
                 .sorted(Comparator.comparingDouble(Cotacao::total).thenComparing(Cotacao::nome))
                 .toList();
+    }
+
+    private CompraDaRodada comprarComFailover(List<Cotacao> cotacoesOrdenadas, Map<String, Integer> lote) {
         Cotacao melhorCotacao = cotacoesOrdenadas.isEmpty() ? null : cotacoesOrdenadas.get(0);
         for (Cotacao cotacao : cotacoesOrdenadas) {
             try {
