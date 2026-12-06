@@ -46,4 +46,33 @@ public class EncerramentoDaRodadaTest {
         assertEquals(1, mercado.chamadasComprar());
         assertEquals(1, repositorio.tentativas().size());
     }
+
+    @Test
+    public void salvaPedidosEmOrdemDeComprador() {
+        Map<String, Integer> itens = Map.of("LEI-0001", 1);
+        sistema.receberLista("caio", itens);
+        sistema.receberLista("ana", itens);
+        sistema.receberLista("bia", itens);
+
+        sistema.fecharRodada();
+
+        assertEquals(List.of("ana", "bia", "caio"),
+                repositorio.tentativas().stream().map(Pedido::getCompradorId).toList());
+    }
+
+    @Test
+    public void falhaAoSalvarUmPedidoNaoImpedeOsDemais() {
+        repositorio.falhaAoSalvar("bia");
+        Map<String, Integer> itens = Map.of("LEI-0001", 1);
+        sistema.receberLista("ana", itens);
+        sistema.receberLista("bia", itens);
+        sistema.receberLista("caio", itens);
+
+        assertThrows(PersistenciaException.class, sistema::fecharRodada);
+
+        assertEquals(List.of("ana", "bia", "caio"),
+                repositorio.tentativas().stream().map(Pedido::getCompradorId).toList());
+        assertEquals(List.of("ana", "caio"),
+                repositorio.salvos().stream().map(Pedido::getCompradorId).toList());
+    }
 }
