@@ -40,7 +40,7 @@ final class Cotador {
             }
             BigDecimal frete = mercado.frete(lote);
             return validarCotacao(mercado, nome, precosDoLote, frete, lote);
-        } catch (Throwable t) {
+        } catch (MercadoIndisponivelException | RuntimeException e) {
             registrarDesqualificacao(nome, "falha ao consultar mercado");
             return Optional.empty();
         }

@@ -7,31 +7,12 @@ import java.util.Map;
 import org.junit.Test;
 
 /**
- * Testes de caracterização do comportamento LEGADO na cotação (RN-04).
+ * Testes de caracterização do comportamento LEGADO na cotação.
  *
- * <p>Registram o que o sistema faz HOJE (mesmo incorreto) para formar a rede
- * de segurança antes da refatoração (#12). Serão substituídos na frente C (#13).
+ * <p>Mantém apenas o comportamento legado fora do escopo da RN-04 (escolha do
+ * vencedor ignorando frete), que será substituído pela RN-05 (M4).
  */
 public class CotacaoCaracterizacaoTest {
-
-    @Test
-    public void errorDoMercadoNaoDerrubaARodadaEOutroMercadoVence() {
-        MercadoFake comError = new MercadoFake("A")
-                .falhaAoCotar(new StackOverflowError("erro grave simulado da JVM"));
-        MercadoFake valido = new MercadoFake("B")
-                .preco("LEI-0001", "5.00")
-                .frete("2.00")
-                .protocolo("P-B");
-
-        SistemaCompras sistema = new SistemaCompras(List.of(comError, valido), new RepositorioEmMemoria());
-        sistema.receberLista("ana", Map.of("LEI-0001", 2));
-
-        // Legado engole Error durante a cotação e segue para o próximo mercado
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals("B", resultado.getMercadoVencedor());
-        assertEquals(1, valido.chamadasComprar());
-    }
 
     @Test
     public void freteNaoEntraNaEscolhaDoVencedor() {
