@@ -57,6 +57,39 @@ public class CompraComFailoverTest {
         assertEquals("P-ALTERNATIVA", resultado.getProtocolo());
     }
 
+    @Test
+    public void tentaAlternativaQuandoProtocoloEhNulo() {
+        verificarCompraNaAlternativa(new MercadoFake("Mais barato").protocolo(null));
+    }
+
+    @Test
+    public void tentaAlternativaQuandoProtocoloEhEmBranco() {
+        verificarCompraNaAlternativa(new MercadoFake("Mais barato").protocolo("   "));
+    }
+
+    @Test
+    public void tentaAlternativaQuandoMercadoLancaRuntimeException() {
+        verificarCompraNaAlternativa(new MercadoFake("Mais barato")
+                .falhaAoComprar(new IllegalStateException("falha na compra")));
+    }
+
+    private void verificarCompraNaAlternativa(MercadoFake maisBarato) {
+        maisBarato.preco("LEI-0001", "5.00");
+        MercadoFake alternativa = new MercadoFake("Alternativa")
+                .preco("LEI-0001", "6.00")
+                .protocolo("P-ALTERNATIVA");
+        SistemaCompras sistema = new SistemaCompras(List.of(maisBarato, alternativa),
+                new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals(1, maisBarato.chamadasComprar());
+        assertEquals("A falha deve acionar uma tentativa no mercado alternativo", 1, alternativa.chamadasComprar());
+        assertEquals("Alternativa", resultado.getMercadoVencedor());
+        assertEquals("P-ALTERNATIVA", resultado.getProtocolo());
+    }
+
     private record MercadoComRegistroDeTentativas(MercadoFake mercado, List<String> tentativas)
             implements Mercado {
 
