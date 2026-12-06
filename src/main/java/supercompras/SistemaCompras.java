@@ -99,7 +99,7 @@ public class SistemaCompras {
                 if (falhaNaPersistencia == null) {
                     falhaNaPersistencia = new PersistenciaException(
                             "Falha ao salvar pedidos do mercado %s com protocolo %s"
-                                    .formatted(nomeVencedor, protocolo),
+                                    .formatted(LogSeguro.umaLinha(nomeVencedor), LogSeguro.umaLinha(protocolo)),
                             falha);
                 } else {
                     falhaNaPersistencia.addSuppressed(falha);
