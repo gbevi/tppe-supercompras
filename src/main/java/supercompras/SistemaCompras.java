@@ -57,6 +57,12 @@ public class SistemaCompras {
         Cotador cotador = new Cotador();
         List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
         CompraDaRodada compra = comprarComFailover(cotacoes, lote);
+        ResultadoRodada resultado = persistirPedidos(compra);
+        listas.clear();
+        return resultado;
+    }
+
+    private ResultadoRodada persistirPedidos(CompraDaRodada compra) {
         Cotacao melhorCotacao = compra.cotacao();
         String nomeVencedor = melhorCotacao != null ? melhorCotacao.nome() : null;
         Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
@@ -72,10 +78,8 @@ public class SistemaCompras {
             pedidos.add(p);
             repo.salvar(p);
         }
-        ResultadoRodada r = new ResultadoRodada(nomeVencedor, protocolo,
+        return new ResultadoRodada(nomeVencedor, protocolo,
                 BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0), pedidos);
-        listas.clear();
-        return r;
     }
 
     // Nesta etapa, a compra ainda tenta apenas a melhor cotação.
