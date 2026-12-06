@@ -56,16 +56,7 @@ public class SistemaCompras {
         // pede cotacao pra todo mundo
         Cotador cotador = new Cotador();
         List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
-        Cotacao melhorCotacao = null;
-        final double MELHOR_TOTAL_INICIAL = 999999999;
-        double melhorTotal = MELHOR_TOTAL_INICIAL;
-        for (Cotacao cotacao : cotacoes) {
-            // frete a gente soma depois
-            if (cotacao.total() < melhorTotal) {
-                melhorTotal = cotacao.total();
-                melhorCotacao = cotacao;
-            }
-        }
+        Cotacao melhorCotacao = getMelhorTotal(cotacoes);
         Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
         String nomeVencedor = melhorCotacao != null ? melhorCotacao.nome() : null;
         Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
@@ -91,6 +82,20 @@ public class SistemaCompras {
                 BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0), pedidos);
         listas.clear();
         return r;
+    }
+
+    private Cotacao getMelhorTotal(List<Cotacao> cotacoes) {
+        Cotacao melhorCotacao = null;
+        final double MELHOR_TOTAL_INICIAL = 999999999;
+        double melhorTotal = MELHOR_TOTAL_INICIAL;
+        for (Cotacao cotacao : cotacoes) {
+            // frete a gente soma depois
+            if (cotacao.total() < melhorTotal) {
+                melhorTotal = cotacao.total();
+                melhorCotacao = cotacao;
+            }
+        }
+        return melhorCotacao;
     }
 
     // monta o pedido de um comprador: valor de cada SKU, subtotal, parte do frete e total
