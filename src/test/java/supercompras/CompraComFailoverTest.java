@@ -116,6 +116,33 @@ public class CompraComFailoverTest {
         assertEquals("P-ALTERNATIVA", resultado.getProtocolo());
     }
 
+    @Test
+    public void semCotacaoValidaMantemListasParaNovaTentativa() {
+        MercadoFake mercado = new MercadoFake("Mercado")
+                .preco("LEI-0001", "5.00")
+                .protocolo("P-OK")
+                .falhaAoCotar(new MercadoIndisponivelException("fora do ar"));
+        RepositorioEmMemoria repositorio = new RepositorioEmMemoria();
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repositorio);
+        Map<String, Integer> itens = Map.of("LEI-0001", 2);
+        sistema.receberLista("ana", itens);
+
+        assertThrows(SemCotacaoValidaException.class, sistema::fecharRodada);
+
+        assertEquals(0, mercado.chamadasComprar());
+        assertEquals(0, repositorio.tentativas().size());
+
+        mercado.falhaAoCotar(null);
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals(1, mercado.chamadasComprar());
+        assertEquals(itens, mercado.loteRecebidoNaCompra());
+        assertEquals("P-OK", resultado.getProtocolo());
+        assertEquals(1, repositorio.salvos().size());
+        assertEquals("ana", repositorio.salvos().get(0).getCompradorId());
+        assertEquals(itens, repositorio.salvos().get(0).getItens());
+    }
+
     private void verificarCompraNaAlternativa(MercadoFake maisBarato) {
         maisBarato.preco("LEI-0001", "5.00");
         MercadoFake alternativa = new MercadoFake("Alternativa")
