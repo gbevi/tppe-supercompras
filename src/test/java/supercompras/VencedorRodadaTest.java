@@ -63,4 +63,21 @@ public class VencedorRodadaTest {
         assertEquals(new BigDecimal("6.00"), resultado.getTotalLote());
     }
 
+    @Test
+    public void desempataPorNomeQuandoTotaisArredondadosSaoIguais() {
+        // Os preços brutos diferem, mas as duas vendas totalizam 0.12.
+        MercadoFake mercadoZ = new MercadoFake("Z")
+                .preco("LEI-0001", "0.124").frete("0.00");
+        MercadoFake mercadoA = new MercadoFake("A")
+                .preco("LEI-0001", "0.125").frete("0.00");
+        SistemaCompras sistema = new SistemaCompras(
+                List.of(mercadoZ, mercadoA), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("A", resultado.getMercadoVencedor());
+        assertEquals(new BigDecimal("0.12"), resultado.getTotalLote());
+    }
+
 }
