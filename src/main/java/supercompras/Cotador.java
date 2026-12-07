@@ -77,11 +77,11 @@ final class Cotador {
             registrarDesqualificacao(nome, "frete nulo ou negativo");
             return Optional.empty();
         }
-        BigDecimal total = calcularTotal(precosDoLote, lote);
-        return Optional.of(new Cotacao(mercado, nome, precosDoLote, frete, total));
+        BigDecimal totalItens = calcularTotalItens(precosDoLote, lote);
+        return Optional.of(new Cotacao(mercado, nome, precosDoLote, frete, totalItens));
     }
 
-    private BigDecimal calcularTotal(Map<String, BigDecimal> precosDoLote, Map<String, Integer> lote) {
+    private BigDecimal calcularTotalItens(Map<String, BigDecimal> precosDoLote, Map<String, Integer> lote) {
         BigDecimal totalItens = new BigDecimal("0.00");
         for (String sku : lote.keySet()) {
             BigDecimal precoUnitario = precosDoLote.get(sku);
