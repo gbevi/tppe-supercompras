@@ -225,6 +225,7 @@ _Pelo menos duas decisões em que houve discordância, as alternativas e o crit�
   defender a própria extração. Escolhemos (b) (`montarPedido` e o diagrama da seção 1).
 
 - **M4 @GabrielCastelo-31, separar refatoração de correção.** As alternativas eram trocar `double` por `BigDecimal` na frente B ou primeiro extrair métodos e nomear a sentinela preservando o legado. Foi seguida a segunda opção: a troca do tipo muda precisão e arredondamento observáveis e, por isso, entrou na frente C com testes das regras. A constante resolveu a falta de nome do número mágico; o limite incorreto só foi removido em `16899c2`.
+
 - **M4 @GabrielCastelo-31, origem do total da rodada.** As alternativas eram somar novamente os pedidos ou devolver o total da cotação vencedora. Foi mantido o total de `Cotacao` em `ResultadoRodada`, como exige a RN-09, calculado conforme a RN-05. Na integração com M5, o rateio proporcional foi preservado, sem somar o frete ou os pedidos novamente ao total já calculado. Estas são decisões técnicas do M4; não há registro de discordância do grupo sobre elas.
 
 ## 7. Limitações conhecidas
