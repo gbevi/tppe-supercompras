@@ -28,4 +28,25 @@ public class RateioMaiorRestoAtaqueTest {
                         "bia", 3074457345618258602L),
                 resultado);
     }
+
+    @Test
+    public void rateiaSemOverflowNaSomaDosPesos() {
+        // Arrange
+        long totalCentavos = 1L;
+
+        Map<String, Long> pesos = Map.of(
+                "ana", Long.MAX_VALUE,
+                "bia", Long.MAX_VALUE);
+
+        // Act
+        Map<String, Long> resultado =
+                RateioMaiorResto.ratear(totalCentavos, pesos);
+
+        // Assert
+        assertEquals(
+                Map.of(
+                        "ana", 1L,
+                        "bia", 0L),
+                resultado);
+    }
 }
