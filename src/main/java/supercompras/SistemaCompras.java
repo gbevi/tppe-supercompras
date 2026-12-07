@@ -1,13 +1,17 @@
 package supercompras;
 
 import java.math.BigDecimal;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.logging.Logger;
 
-/**
- * Compras coletivas de supermercado.
- * (código legado: funciona "na maioria dos casos")
- */
 public class SistemaCompras {
     private final List<Mercado> mercados;
     private final PedidoRepositorio repo;
@@ -54,14 +58,12 @@ public class SistemaCompras {
         return ListaDeCompras.validada(comprador, itens);
     }
 
-    // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
         if (listas.isEmpty()) {
             throw new IllegalStateException("Não há listas de compras pendentes");
         }
         Map<String, Integer> lote = agruparLote().itens();
 
-        // pede cotacao pra todo mundo
         Cotador cotador = new Cotador();
         List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
         if (cotacoes.isEmpty()) {
@@ -196,7 +198,7 @@ public class SistemaCompras {
         for (ListaDeCompras lista : listasOrdenadas) {
             String comprador = lista.compradorId();
 
-            Pedido p = montarPedido(
+            Pedido pedido = montarPedido(
                     lista,
                     nomeVencedor,
                     protocolo,
@@ -204,10 +206,9 @@ public class SistemaCompras {
                     subtotais.get(comprador),
                     fretes.get(comprador));
 
-
-            pedidos.add(p);
+            pedidos.add(pedido);
             try {
-                repo.salvar(p);
+                repo.salvar(pedido);
             } catch (RuntimeException falha) {
                 if (falhaNaPersistencia == null) {
                     falhaNaPersistencia = new PersistenciaException(
@@ -248,7 +249,6 @@ public class SistemaCompras {
                 subtotal.add(frete));
     }
 
-    // junta todas as listas: soma as quantidades por SKU, ordenado por SKU
     private Lote agruparLote() {
         return Lote.agrupar(listas.values());
     }
