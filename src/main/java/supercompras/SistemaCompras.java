@@ -65,26 +65,6 @@ public class SistemaCompras {
         return resultado;
     }
 
-    private ResultadoRodada persistirPedidos(CompraDaRodada compra) {
-        Cotacao melhorCotacao = compra.cotacao();
-        String nomeVencedor = melhorCotacao != null ? melhorCotacao.nome() : null;
-        Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
-        String protocolo = compra.protocolo();
-        BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
-        double totalLote = 0;
-        List<Pedido> pedidos = new ArrayList<>();
-        // divide entre os compradores
-        for (ListaDeCompras lista : listas.values()) {
-            double f = Rateio.calcularFreteIndividual(freteLote, listas.size());
-            Pedido p = montarPedido(lista, nomeVencedor, protocolo, melhorPrecos, f);
-            totalLote += p.getSubtotal().doubleValue() + f;
-            pedidos.add(p);
-            repo.salvar(p);
-        }
-        return new ResultadoRodada(nomeVencedor, protocolo,
-                BigDecimal.valueOf(Rateio.arredondar(totalLote)), pedidos);
-    }
-
     private Cotacao getMelhorCotacao(List<Cotacao> cotacoes) {
         Cotacao melhorCotacao = null;
         double melhorTotal = LIMITE_INICIAL_TOTAL_COTACAO;
@@ -125,37 +105,134 @@ public class SistemaCompras {
 
     private record CompraDaRodada(Cotacao cotacao, String protocolo) {}
 
-    // monta o pedido de um comprador: valor de cada SKU, subtotal, parte do frete e total
+    private Map<String, Map<String, BigDecimal>> ratearItens(
+            Map<String, BigDecimal> precos) {
+
+        Map<String, Map<String, Long>> quantidadesPorSku =
+                new HashMap<>();
+
+        Map<String, Map<String, BigDecimal>> valoresPorComprador =
+                new HashMap<>();
+
+        for (ListaDeCompras lista : listas.values()) {
+            String comprador = lista.compradorId();
+
+            valoresPorComprador.put(comprador, new HashMap<>());
+
+            for (var item : lista.itens().entrySet()) {
+                quantidadesPorSku
+                        .computeIfAbsent(
+                                item.getKey(),
+                                sku -> new HashMap<>())
+                        .put(comprador, item.getValue().longValue());
+            }
+        }
+
+        for (var entrada : quantidadesPorSku.entrySet()) {
+            String sku = entrada.getKey();
+
+            Map<String, BigDecimal> parcelas = Rateio.ratearSku(
+                    precos.get(sku),
+                    entrada.getValue());
+
+            for (var parcela : parcelas.entrySet()) {
+                valoresPorComprador
+                        .get(parcela.getKey())
+                        .put(sku, parcela.getValue());
+            }
+        }
+
+        return valoresPorComprador;
+    }
+
+    private Map<String, BigDecimal> calcularSubtotais(
+            Map<String, Map<String, BigDecimal>> valoresPorComprador) {
+
+        Map<String, BigDecimal> subtotais = new HashMap<>();
+
+        for (var entrada : valoresPorComprador.entrySet()) {
+            BigDecimal subtotal = new BigDecimal("0.00");
+
+            for (BigDecimal valor : entrada.getValue().values()) {
+                subtotal = subtotal.add(valor);
+            }
+
+            subtotais.put(entrada.getKey(), subtotal);
+        }
+
+        return subtotais;
+    }
+
+    private ResultadoRodada persistirPedidos(CompraDaRodada compra) {
+        Cotacao melhorCotacao = compra.cotacao();
+        String nomeVencedor = melhorCotacao != null ? melhorCotacao.nome() : null;
+        Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
+        String protocolo = compra.protocolo();
+        BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
+
+        BigDecimal totalLote = new BigDecimal("0.00");
+        List<Pedido> pedidos = new ArrayList<>();
+
+        if (listas.isEmpty()) {
+            return new ResultadoRodada(
+                    nomeVencedor, protocolo, totalLote, pedidos);
+        }
+
+        Map<String, Map<String, BigDecimal>> valoresPorComprador =
+                ratearItens(melhorPrecos);
+
+        Map<String, BigDecimal> subtotais =
+                calcularSubtotais(valoresPorComprador);
+
+        Map<String, BigDecimal> fretes =
+                Rateio.ratearFrete(freteLote, subtotais);
+
+        List<ListaDeCompras> listasOrdenadas = new ArrayList<>(listas.values());
+
+        listasOrdenadas.sort(
+                Comparator.comparing(ListaDeCompras::compradorId));
+
+        for (ListaDeCompras lista : listasOrdenadas) {
+            String comprador = lista.compradorId();
+
+            Pedido p = montarPedido(
+                    lista,
+                    nomeVencedor,
+                    protocolo,
+                    valoresPorComprador.get(comprador),
+                    subtotais.get(comprador),
+                    fretes.get(comprador));
+
+            totalLote = totalLote.add(p.getTotal());
+
+            pedidos.add(p);
+            repo.salvar(p);
+        }
+
+        return new ResultadoRodada(
+                nomeVencedor, protocolo, totalLote, pedidos);
+    }
+
     private Pedido montarPedido(
             ListaDeCompras lista,
             String nomeVencedor,
             String protocolo,
-            Map<String, BigDecimal> precos,
-            double f) {
+            Map<String, BigDecimal> valores,
+            BigDecimal subtotal,
+            BigDecimal frete) {
 
-        String c = lista.compradorId();
-        Map<String, Integer> l = lista.itens();
-        double sub = 0;
-        Map<String, BigDecimal> valores = new HashMap<>();
-
-        for (String sku : l.keySet()) {
-            double v = Rateio.calcularValorSku(
-                    precos.get(sku), l.get(sku));
-
-            valores.put(sku, BigDecimal.valueOf(v));
-            sub += v;
-        }
+        String comprador = lista.compradorId();
 
         return new Pedido(
-                protocolo + "-" + c,
-                c,
+                protocolo + "-" + comprador,
+                comprador,
                 nomeVencedor,
                 protocolo,
-                l,
+                lista.itens(),
                 valores,
-                BigDecimal.valueOf(sub),
-                BigDecimal.valueOf(Rateio.arredondar(f)),
-                BigDecimal.valueOf(Rateio.arredondar(sub + f)));
+                subtotal,
+                frete,
+                subtotal.add(frete));
     }
 
     // junta todas as listas: soma as quantidades por SKU, ordenado por SKU
