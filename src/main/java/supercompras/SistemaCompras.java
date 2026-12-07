@@ -168,7 +168,7 @@ public class SistemaCompras {
         Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
         String protocolo = compra.protocolo();
         BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
-        BigDecimal totalLote = melhorCotacao != null ? melhorCotacao.total() : null;
+        BigDecimal totalLote = melhorCotacao.total();
 
         List<Pedido> pedidos = new ArrayList<>();
 
