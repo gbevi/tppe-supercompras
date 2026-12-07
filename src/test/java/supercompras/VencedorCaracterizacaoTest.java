@@ -1,8 +1,7 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
+import java.math.BigDecimal;
 
 import java.util.List;
 import java.util.Map;
@@ -11,11 +10,9 @@ import org.junit.Before;
 import org.junit.Test;
 
 /**
- * Caracterização da escolha do vencedor no legado (issue #16).
+ * Regressões da escolha do vencedor, originadas na caracterização da issue #16.
  *
- * <p>Registra o limite artificial e o desempate pela ordem dos mercados.
- * As expectativas serão atualizadas conforme RN-05 e RN-06 forem corrigidas
- * na frente C (issue #18).
+ * <p>As expectativas acompanham as correções de RN-05 e RN-06 na issue #18.
  */
 public class VencedorCaracterizacaoTest {
 
@@ -35,18 +32,16 @@ public class VencedorCaracterizacaoTest {
     }
 
     @Test
-    public void totalIgualAoLimiteLancaNullPointerExceptionSemComprar() {
-        // Usa um total igual ao limite inicial da escolha do vencedor.
+    public void totalIgualAoAntigoLimitePermiteCompra() {
+        // Uma cotação válida pode atingir o valor da antiga sentinela.
         mercado.preco("LEI-0001", "999999999.00");
         sistema.receberLista("ana", Map.of("LEI-0001", 1));
 
-        // A comparação usa < e deixa o vencedor nulo quando o total é igual ao limite.
-        assertThrows(NullPointerException.class, sistema::fecharRodada);
+        ResultadoRodada resultado = sistema.fecharRodada();
 
-        // Confirma que a falha acontece antes de comprar ou salvar pedidos.
-        assertEquals(0, mercado.chamadasComprar());
-        assertTrue(repositorio.tentativas().isEmpty());
-        assertTrue(repositorio.salvos().isEmpty());
+        assertEquals(new BigDecimal("999999999.00"), resultado.getTotalLote());
+        assertEquals(1, mercado.chamadasComprar());
+        assertEquals(1, repositorio.salvos().size());
     }
 
     @Test

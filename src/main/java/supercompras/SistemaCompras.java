@@ -15,8 +15,6 @@ public class SistemaCompras {
 
     private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
 
-    private static final BigDecimal LIMITE_INICIAL_TOTAL_COTACAO = new BigDecimal("999999999");
-
     private static final String SEGUNDA_LISTA = "lista de compras rejeitada: o comprador já enviou uma lista nesta rodada";
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
@@ -85,10 +83,8 @@ public class SistemaCompras {
 
     private Cotacao getMelhorCotacao(List<Cotacao> cotacoes) {
         Cotacao melhorCotacao = null;
-        BigDecimal melhorTotal = LIMITE_INICIAL_TOTAL_COTACAO;
         for (Cotacao cotacao : cotacoes) {
-            if (cotacao.total().compareTo(melhorTotal) < 0) {
-                melhorTotal = cotacao.total();
+            if (melhorCotacao == null || cotacao.total().compareTo(melhorCotacao.total()) < 0) {
                 melhorCotacao = cotacao;
             }
         }
