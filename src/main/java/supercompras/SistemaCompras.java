@@ -89,12 +89,16 @@ public class SistemaCompras {
             try {
                 return tentarCompra(cotacao, lote);
             } catch (MercadoIndisponivelException | RuntimeException e) {
-                e.printStackTrace();
+                registrarCompraNaoConfirmada(cotacao.nome(), "falha ao comprar no mercado");
             } catch (ProtocoloAusenteException e) {
                 // Sem confirmação, segue para a próxima cotação.
             }
         }
         throw new CompraNaoRealizadaException("Nenhum mercado confirmou a compra");
+    }
+
+    private static void registrarCompraNaoConfirmada(String nome, String motivo) {
+        LOGGER.warning("compra não confirmada (" + LogSeguro.umaLinha(nome) + "): " + motivo);
     }
 
     private static CompraDaRodada tentarCompra(Cotacao cotacao, Map<String, Integer> lote)
