@@ -1,0 +1,44 @@
+package supercompras;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import java.math.BigDecimal;
+
+import org.junit.Before;
+import org.junit.Test;
+
+public class TotalRodadaTest {
+
+    private MercadoFake mercadoA, mercadoB;
+    private RepositorioEmMemoria repositorio;
+    private SistemaCompras sistema;
+
+    // Cria objetos novos antes de cada teste.
+    @Before
+    public void configurarCenario() {
+        mercadoA = new MercadoFake("Mercado A")
+                .frete("0.00")
+                .protocolo("P-A");
+
+        repositorio = new RepositorioEmMemoria();
+        sistema = new SistemaCompras(List.of(mercadoA), repositorio);
+
+    }
+
+    @Test
+    public void arredondaLinhaComHalfEvenParaBaixo() {
+        mercadoA.preco("LEI-0001", "0.125");
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        // Executa a rodada pelo fluxo público.
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        // HALF_EVEN deve produzir doze centavos.
+        assertEquals(new BigDecimal("0.12"), resultado.getTotalLote());
+
+    }
+}
