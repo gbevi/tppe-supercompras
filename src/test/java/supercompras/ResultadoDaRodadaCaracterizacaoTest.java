@@ -18,14 +18,13 @@ import org.junit.Before;
 import org.junit.Test;
 
 /**
- * Caracterização do legado: registra o que {@code fecharRodada} devolve HOJE, lido só pelos
- * getters do contrato. É a rede de segurança da refatoração de {@link Pedido} e
- * {@link ResultadoRodada} (issue #37): os construtores podem substituir setters e campos
- * públicos, e estes testes continuam verdes.
+ * Testes originalmente criados para caracterizar o resultado da rodada
+ * e proteger a refatoração de {@link Pedido} e
+ * {@link ResultadoRodada} (issue #37).
  *
- * <p>Os valores com escala 1 ({@code 17.5} em vez de {@code 17.50}) e o frete dividido em partes
- * iguais são defeitos do legado (RN-05, RN-07, RN-09): estes testes serão invertidos por quem
- * implementar essas regras, nas issues #18 (RN-05) e #23 (RN-07 e RN-09).
+ * <p>As expectativas monetárias foram atualizadas na issue #23
+ * para refletir o frete proporcional (RN-07) e os valores
+ * com escala de duas casas decimais (RN-09).
  *
  * <p>{@link #cadaPedidoDevolvidoEhOMesmoObjetoEntregueAoRepositorio} fixa a identidade do
  * objeto, não uma regra: se a persistência (M6) passar a salvar outra instância do pedido, ele
@@ -56,7 +55,7 @@ public class ResultadoDaRodadaCaracterizacaoTest {
     public void resultadoTrazMercadoProtocoloETotalDoLote() {
         assertEquals("Mercado A", resultado.getMercadoVencedor());
         assertEquals("P-1", resultado.getProtocolo());
-        assertEquals(new BigDecimal("42.5"), resultado.getTotalLote());
+        assertEquals(new BigDecimal("42.50"), resultado.getTotalLote());
         assertEquals(2, resultado.getPedidos().size());
     }
 
@@ -72,22 +71,23 @@ public class ResultadoDaRodadaCaracterizacaoTest {
     }
 
     @Test
-    public void pedidoTrazValoresComEscalaUmEFreteDivididoIgualmente() {
+    public void pedidoTrazValoresComEscalaDoisEFreteProporcional() {
         Pedido ana = resultado.getPedidos().get(0);
         Pedido bia = resultado.getPedidos().get(1);
 
         Map<String, BigDecimal> valoresDaAna = new LinkedHashMap<>();
-        valoresDaAna.put("LEI-0001", new BigDecimal("10.0"));
-        valoresDaAna.put("CAF-0003", new BigDecimal("7.5"));
+        valoresDaAna.put("LEI-0001", new BigDecimal("10.00"));
+        valoresDaAna.put("CAF-0003", new BigDecimal("7.50"));
+
         assertEquals(valoresDaAna, ana.getValoresPorSku());
-        assertEquals(new BigDecimal("17.5"), ana.getSubtotal());
-        assertEquals(new BigDecimal("5.0"), ana.getFrete());
-        assertEquals(new BigDecimal("22.5"), ana.getTotal());
+        assertEquals(new BigDecimal("17.50"), ana.getSubtotal());
+        assertEquals(new BigDecimal("5.38"), ana.getFrete());
+        assertEquals(new BigDecimal("22.88"), ana.getTotal());
 
         assertEquals("bia", bia.getCompradorId());
-        assertEquals(new BigDecimal("15.0"), bia.getSubtotal());
-        assertEquals(new BigDecimal("5.0"), bia.getFrete());
-        assertEquals(new BigDecimal("20.0"), bia.getTotal());
+        assertEquals(new BigDecimal("15.00"), bia.getSubtotal());
+        assertEquals(new BigDecimal("4.62"), bia.getFrete());
+        assertEquals(new BigDecimal("19.62"), bia.getTotal());
     }
 
     @Test

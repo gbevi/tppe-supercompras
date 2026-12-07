@@ -13,34 +13,40 @@ import org.junit.runners.Parameterized;
 @RunWith(Parameterized.class)
 public class ArredondamentoCaracterizacaoTest {
 
-    @Parameterized.Parameters(name = "{0}")
-    public static Object[][] dados() {
+        @Parameterized.Parameters(name = "{0}")
+        public static Object[][] dados() {
         return new Object[][] {
-            {"Criacao de centavos", "0.125", "0.13", "0.39"},
-            {"Perda de centavos", "0.124", "0.12", "0.36"},
-            {"Conservacao de centavos", "0.250", "0.25", "0.75"}
+                {"Rateio de 38 centavos", "0.125", "0.13", "0.13", "0.12", "0.38"},
+                {"Rateio de 37 centavos", "0.124", "0.13", "0.12", "0.12", "0.37"},
+                {"Rateio de 75 centavos", "0.250", "0.25", "0.25", "0.25", "0.75"}
         };
-    }
+        }
 
-    private final String precoUnitario;
-    private final BigDecimal valorIndividualEsperado;
-    private final BigDecimal totalLoteEsperado;
+        private final String precoUnitario;
+        private final Map<String, BigDecimal> valoresEsperados;
+        private final BigDecimal totalLoteEsperado;
 
-    public ArredondamentoCaracterizacaoTest(
-            String cenario,
-            String precoUnitario,
-            String valorIndividualEsperado,
-            String totalLoteEsperado) {
+        public ArredondamentoCaracterizacaoTest(
+                String cenario,
+                String precoUnitario,
+                String valorAna,
+                String valorBia,
+                String valorCaio,
+                String totalLoteEsperado) {
 
-        this.precoUnitario = precoUnitario;
-        this.valorIndividualEsperado =
-                new BigDecimal(valorIndividualEsperado);
-        this.totalLoteEsperado =
-                new BigDecimal(totalLoteEsperado);
-    }
+                this.precoUnitario = precoUnitario;
+
+                this.valoresEsperados = Map.of(
+                        "ana", new BigDecimal(valorAna),
+                        "bia", new BigDecimal(valorBia),
+                        "caio", new BigDecimal(valorCaio));
+
+                this.totalLoteEsperado =
+                        new BigDecimal(totalLoteEsperado);
+        }
 
     @Test
-    public void caracterizaArredondamentoIndividual() {
+    public void verificaRateioDosCentavosDaLinha() {
         // Arrange
         MercadoFake mercado = new MercadoFake("A")
                 .preco("LEI-0001", precoUnitario)
@@ -62,9 +68,9 @@ public class ArredondamentoCaracterizacaoTest {
         assertEquals(3, resultado.getPedidos().size());
 
         for (Pedido pedido : resultado.getPedidos()) {
-            assertEquals(
-                    valorIndividualEsperado,
-                    pedido.getValoresPorSku().get("LEI-0001"));
+                assertEquals(
+                        valoresEsperados.get(pedido.getCompradorId()),
+                        pedido.getValoresPorSku().get("LEI-0001"));
         }
 
         assertEquals(
