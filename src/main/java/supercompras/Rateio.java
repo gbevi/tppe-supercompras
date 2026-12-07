@@ -1,10 +1,10 @@
 package supercompras;
 
 import java.math.BigDecimal;
-
+import java.math.BigInteger;
 import java.math.RoundingMode;
-import java.util.Map;
 import java.util.HashMap;
+import java.util.Map;
 
 final class Rateio {
 
@@ -15,29 +15,36 @@ final class Rateio {
             BigDecimal precoUnitario,
             Map<String, Long> quantidades) {
 
-        long quantidadeTotal = 0;
+        BigInteger quantidadeTotal = BigInteger.ZERO;
 
-        for (long quantidade : quantidades.values()) {
-            quantidadeTotal += quantidade;
+        Map<String, BigInteger> pesos = new HashMap<>();
+
+        for (var entrada : quantidades.entrySet()) {
+            BigInteger quantidade =
+                    BigInteger.valueOf(entrada.getValue());
+
+            quantidadeTotal = quantidadeTotal.add(quantidade);
+
+            pesos.put(entrada.getKey(), quantidade);
         }
 
         BigDecimal valorLinha = precoUnitario
-                .multiply(BigDecimal.valueOf(quantidadeTotal))
+                .multiply(new BigDecimal(quantidadeTotal))
                 .setScale(2, RoundingMode.HALF_EVEN);
 
-        long totalCentavos = valorLinha
+        BigInteger totalCentavos = valorLinha
                 .movePointRight(2)
-                .longValueExact();
+                .toBigIntegerExact();
 
-        Map<String, Long> parcelas =
-                RateioMaiorResto.ratear(totalCentavos, quantidades);
+        Map<String, BigInteger> parcelas =
+                RateioMaiorResto.ratear(totalCentavos, pesos);
 
         Map<String, BigDecimal> valores = new HashMap<>();
 
-        for (String comprador : parcelas.keySet()) {
+        for (var parcela : parcelas.entrySet()) {
             valores.put(
-                    comprador,
-                    BigDecimal.valueOf(parcelas.get(comprador), 2));
+                    parcela.getKey(),
+                    new BigDecimal(parcela.getValue(), 2));
         }
 
         return valores;
@@ -47,20 +54,22 @@ final class Rateio {
             BigDecimal freteLote,
             Map<String, BigDecimal> subtotais) {
 
-        Map<String, Long> pesos = new HashMap<>();
+        Map<String, BigInteger> pesos = new HashMap<>();
 
         for (var entrada : subtotais.entrySet()) {
             pesos.put(
                     entrada.getKey(),
-                    entrada.getValue().movePointRight(2).longValueExact());
+                    entrada.getValue()
+                            .movePointRight(2)
+                            .toBigIntegerExact());
         }
 
-        long totalCentavos = freteLote
+        BigInteger totalCentavos = freteLote
                 .setScale(2, RoundingMode.HALF_EVEN)
                 .movePointRight(2)
-                .longValueExact();
+                .toBigIntegerExact();
 
-        Map<String, Long> parcelas =
+        Map<String, BigInteger> parcelas =
                 RateioMaiorResto.ratear(totalCentavos, pesos);
 
         Map<String, BigDecimal> valores = new HashMap<>();
@@ -68,7 +77,7 @@ final class Rateio {
         for (var parcela : parcelas.entrySet()) {
             valores.put(
                     parcela.getKey(),
-                    BigDecimal.valueOf(parcela.getValue(), 2));
+                    new BigDecimal(parcela.getValue(), 2));
         }
 
         return valores;
