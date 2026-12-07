@@ -15,7 +15,7 @@ public class SistemaCompras {
 
     private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
 
-    private static final Comparator<Cotacao> COMPARADOR_POR_TOTAL = Comparator
+    private static final Comparator<Cotacao> ORDEM_DAS_COTACOES = Comparator
             .comparing(Cotacao::total)
             .thenComparing(Cotacao::nome);
 
@@ -88,7 +88,7 @@ public class SistemaCompras {
     private Cotacao getMelhorCotacao(List<Cotacao> cotacoes) {
         Cotacao melhorCotacao = null;
         for (Cotacao cotacao : cotacoes) {
-            if (melhorCotacao == null || COMPARADOR_POR_TOTAL.compare(cotacao, melhorCotacao) < 0) {
+            if (melhorCotacao == null || ORDEM_DAS_COTACOES.compare(cotacao, melhorCotacao) < 0) {
                 melhorCotacao = cotacao;
             }
         }
