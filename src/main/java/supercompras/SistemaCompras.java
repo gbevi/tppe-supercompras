@@ -58,6 +58,7 @@ public class SistemaCompras {
             throw new IllegalStateException("Não há listas de compras pendentes");
         }
         Map<String, Integer> lote = agruparLote().itens();
+
         // pede cotacao pra todo mundo
         Cotador cotador = new Cotador();
         List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
@@ -89,7 +90,7 @@ public class SistemaCompras {
         PersistenciaException falhaNaPersistencia = null;
         // divide entre os compradores
         for (ListaDeCompras lista : listasOrdenadas) {
-            double f = freteLote.doubleValue() / listas.size();
+            double f = Rateio.calcularFreteIndividual(freteLote, listas.size());
             Pedido p = montarPedido(lista, nomeVencedor, protocolo, melhorPrecos, f);
             totalLote += p.getSubtotal().doubleValue() + f;
             pedidos.add(p);
@@ -110,7 +111,7 @@ public class SistemaCompras {
             throw falhaNaPersistencia;
         }
         return new ResultadoRodada(nomeVencedor, protocolo,
-                BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0), pedidos);
+                BigDecimal.valueOf(Rateio.arredondar(totalLote)), pedidos);
     }
 
     private static List<Cotacao> ordenarCotacoes(List<Cotacao> cotacoes) {
@@ -156,22 +157,36 @@ public class SistemaCompras {
     private record CompraDaRodada(Cotacao cotacao, String protocolo) {}
 
     // monta o pedido de um comprador: valor de cada SKU, subtotal, parte do frete e total
-    private Pedido montarPedido(ListaDeCompras lista, String nomeVencedor, String protocolo,
-                                Map<String, BigDecimal> precos, double f) {
+    private Pedido montarPedido(
+            ListaDeCompras lista,
+            String nomeVencedor,
+            String protocolo,
+            Map<String, BigDecimal> precos,
+            double f) {
+
         String c = lista.compradorId();
         Map<String, Integer> l = lista.itens();
         double sub = 0;
         Map<String, BigDecimal> valores = new HashMap<>();
+
         for (String sku : l.keySet()) {
-            double v = precos.get(sku).doubleValue() * l.get(sku);
-            v = Math.round(v * 100) / 100.0;
+            double v = Rateio.calcularValorSku(
+                    precos.get(sku), l.get(sku));
+
             valores.put(sku, BigDecimal.valueOf(v));
             sub += v;
         }
-        return new Pedido(protocolo + "-" + c, c, nomeVencedor, protocolo, l, valores,
+
+        return new Pedido(
+                protocolo + "-" + c,
+                c,
+                nomeVencedor,
+                protocolo,
+                l,
+                valores,
                 BigDecimal.valueOf(sub),
-                BigDecimal.valueOf(Math.round(f * 100) / 100.0),
-                BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
+                BigDecimal.valueOf(Rateio.arredondar(f)),
+                BigDecimal.valueOf(Rateio.arredondar(sub + f)));
     }
 
     // junta todas as listas: soma as quantidades por SKU, ordenado por SKU
