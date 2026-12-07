@@ -57,6 +57,26 @@ public class DinheiroAtaqueTest {
         conferirPedido(resultado.getPedidos().get(0), "ana", "2.00", "0.00", "2.00");
     }
 
+    @Test
+    public void quantidade999ComPrecoAltoNaoEstouraCentavosNoTotalENoRateio() {
+        mercado.preco("LEI-0001", "100000000000000.01");
+        sistema.receberLista("ana", Map.of("LEI-0001", 999));
+        sistema.receberLista("bia", Map.of("LEI-0001", 999));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        // Até a parcela de um comprador ultrapassa o limite de long em centavos.
+        assertEquals(new BigDecimal("199800000000000019.98"), resultado.getTotalLote());
+        assertEquals(2, resultado.getPedidos().size());
+        conferirPedido(resultado.getPedidos().get(0), "ana",
+                "99900000000000009.99", "0.00", "99900000000000009.99");
+        conferirPedido(resultado.getPedidos().get(1), "bia",
+                "99900000000000009.99", "0.00", "99900000000000009.99");
+        // Usa o repositório em memória; não testa a capacidade da coluna JDBC.
+        assertEquals(resultado.getPedidos(), repositorio.salvos());
+        assertEquals(1, mercado.chamadasComprar());
+    }
+
     private static void conferirPedido(Pedido pedido, String comprador,
             String subtotal, String frete, String total) {
         assertEquals(comprador, pedido.getCompradorId());
