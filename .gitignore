@@ -7,3 +7,5 @@ out/
 *.iml
 .vscode/
 .DS_Store
+# notas de trabalho locais
+tasks/

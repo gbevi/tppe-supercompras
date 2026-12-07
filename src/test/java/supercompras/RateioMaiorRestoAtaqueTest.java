@@ -55,8 +55,8 @@ public class RateioMaiorRestoAtaqueTest {
     @Test
     public void rateiaSkuComValorSuperiorAoLimiteDeLong() {
         // Arrange
-        BigDecimal precoUnitario =
-                new BigDecimal("100000000000000000.00");
+        BigDecimal valorDaLinha =
+                new BigDecimal("200000000000000000.00");
 
         Map<String, Long> quantidades = Map.of(
                 "ana", 1L,
@@ -64,13 +64,15 @@ public class RateioMaiorRestoAtaqueTest {
 
         // Act
         Map<String, BigDecimal> resultado =
-                Rateio.ratearSku(precoUnitario, quantidades);
+                Rateio.ratearSku(valorDaLinha, quantidades);
 
         // Assert
+        BigDecimal metade = new BigDecimal("100000000000000000.00");
+
         assertEquals(
                 Map.of(
-                        "ana", precoUnitario,
-                        "bia", precoUnitario),
+                        "ana", metade,
+                        "bia", metade),
                 resultado);
     }
 
