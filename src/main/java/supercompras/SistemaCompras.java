@@ -1,7 +1,6 @@
 package supercompras;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.*;
 import java.util.logging.Logger;
 
@@ -75,8 +74,7 @@ public class SistemaCompras {
         }
 
         BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
-        BigDecimal totalLote = melhorCotacao.total().add(freteLote)
-                .setScale(2, RoundingMode.HALF_EVEN);
+        BigDecimal totalLote = melhorCotacao.total();
 
         ResultadoRodada r = montarPedidos(
                 nomeVencedor, protocolo, melhorPrecos, freteLote, totalLote);
@@ -89,7 +87,6 @@ public class SistemaCompras {
         Cotacao melhorCotacao = null;
         BigDecimal melhorTotal = LIMITE_INICIAL_TOTAL_COTACAO;
         for (Cotacao cotacao : cotacoes) {
-            // frete a gente soma depois
             if (cotacao.total().compareTo(melhorTotal) < 0) {
                 melhorTotal = cotacao.total();
                 melhorCotacao = cotacao;

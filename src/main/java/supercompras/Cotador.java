@@ -78,7 +78,8 @@ final class Cotador {
             return Optional.empty();
         }
         BigDecimal totalItens = calcularTotalItens(precosDoLote, lote);
-        return Optional.of(new Cotacao(mercado, nome, precosDoLote, frete, totalItens));
+        BigDecimal totalVenda = totalItens.add(frete.setScale(2, RoundingMode.HALF_EVEN));
+        return Optional.of(new Cotacao(mercado, nome, precosDoLote, frete, totalVenda));
     }
 
     private BigDecimal calcularTotalItens(Map<String, BigDecimal> precosDoLote, Map<String, Integer> lote) {
