@@ -1,5 +1,6 @@
 package supercompras;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -14,35 +15,69 @@ final class RateioMaiorResto {
             long totalCentavos,
             Map<String, Long> pesos) {
 
-        long somaPesos = 0;
+        Map<String, BigInteger> pesosExatos = new HashMap<>();
 
-        for (long peso : pesos.values()) {
-            somaPesos += peso;
+        for (var entrada : pesos.entrySet()) {
+            pesosExatos.put(
+                    entrada.getKey(),
+                    BigInteger.valueOf(entrada.getValue()));
         }
 
-        Map<String, Long> parcelas = new HashMap<>();
-        Map<String, Long> restos = new HashMap<>();
+        Map<String, BigInteger> parcelas =
+                ratear(BigInteger.valueOf(totalCentavos), pesosExatos);
 
-        long totalDistribuido = 0;
+        Map<String, Long> resultado = new HashMap<>();
+
+        for (var parcela : parcelas.entrySet()) {
+            resultado.put(
+                    parcela.getKey(),
+                    parcela.getValue().longValueExact());
+        }
+
+        return resultado;
+    }
+
+    static Map<String, BigInteger> ratear(
+            BigInteger totalCentavos,
+            Map<String, BigInteger> pesos) {
+
+        BigInteger somaPesos = BigInteger.ZERO;
+
+        for (BigInteger peso : pesos.values()) {
+            somaPesos = somaPesos.add(peso);
+        }
+
+        Map<String, BigInteger> parcelas = new HashMap<>();
+        Map<String, BigInteger> restos = new HashMap<>();
+
+        BigInteger totalDistribuido = BigInteger.ZERO;
 
         for (String comprador : pesos.keySet()) {
-            long numerador = totalCentavos * pesos.get(comprador);
+            BigInteger numerador =
+                    totalCentavos.multiply(pesos.get(comprador));
 
-            long parcela = numerador / somaPesos;
-            long resto = numerador % somaPesos;
+            BigInteger[] divisao =
+                    numerador.divideAndRemainder(somaPesos);
+
+            BigInteger parcela = divisao[0];
+            BigInteger resto = divisao[1];
 
             parcelas.put(comprador, parcela);
             restos.put(comprador, resto);
 
-            totalDistribuido += parcela;
+            totalDistribuido = totalDistribuido.add(parcela);
         }
 
-        long centavosRestantes = totalCentavos - totalDistribuido;
+        int centavosRestantes = totalCentavos
+                .subtract(totalDistribuido)
+                .intValueExact();
 
-        List<String> compradores = new ArrayList<>(pesos.keySet());
+        List<String> compradores =
+                new ArrayList<>(pesos.keySet());
 
         compradores.sort((a, b) -> {
-            int comparacao = Long.compare(restos.get(b), restos.get(a));
+            int comparacao =
+                    restos.get(b).compareTo(restos.get(a));
 
             if (comparacao != 0) {
                 return comparacao;
@@ -54,7 +89,9 @@ final class RateioMaiorResto {
         for (int i = 0; i < centavosRestantes; i++) {
             String comprador = compradores.get(i);
 
-            parcelas.put(comprador, parcelas.get(comprador) + 1);
+            parcelas.put(
+                    comprador,
+                    parcelas.get(comprador).add(BigInteger.ONE));
         }
 
         return parcelas;
