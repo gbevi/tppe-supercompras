@@ -3,6 +3,24 @@
 #### FGA-0242 - Tecnicas de Programacao para Plataformas Emergentes
 ---
 
+# Grupo: swifties
+
+| Integrante | Matrícula |
+|---|---|
+| Arthur Augusto Rezende da Paixão | 211031600 |
+| Gabriel Dantas Bevilaqua Mendes | 231038072 |
+| Gabriel Henrique Castelo Costa | 221008051 |
+| Isaac Batista Pessoa de Moraes | 222037568 |
+| Mayara Marques Silva | 231035731 |
+| Pedro Paulo Santos Almeida | 221008688 |
+| Philipe Barbosa de Morais | 211062830 |
+| Samuel Ricardo Dias da Silva | 211031495 |
+
+A divisão de áreas por integrante está em [CONTRIBUTING.md](CONTRIBUTING.md) e o
+registro das refatorações e defesas em [RELATORIO.md](RELATORIO.md).
+
+---
+
 # 1. O desafio
 
 Você e seus colegas herdaram um sistema **legado** de compras coletivas de
