@@ -45,7 +45,7 @@ public class VencedorCaracterizacaoTest {
     }
 
     @Test
-    public void empateEscolheNomeMinusculoQuandoEleEstaPrimeiro() {
+    public void empateEscolheMenorNomeMesmoQuandoEstaDepois() {
         MercadoFake minusculo = new MercadoFake("a")
                 .preco("LEI-0001", "1.00").frete("0.00");
         MercadoFake maiusculo = new MercadoFake("B")
@@ -56,14 +56,14 @@ public class VencedorCaracterizacaoTest {
 
         ResultadoRodada resultado = sistema.fecharRodada();
 
-        // No empate, o legado compra apenas do primeiro mercado da lista.
-        assertEquals("a", resultado.getMercadoVencedor());
-        assertEquals(1, minusculo.chamadasComprar());
-        assertEquals(0, maiusculo.chamadasComprar());
+        // RN-06 compra do menor nome segundo String.compareTo.
+        assertEquals("B", resultado.getMercadoVencedor());
+        assertEquals(0, minusculo.chamadasComprar());
+        assertEquals(1, maiusculo.chamadasComprar());
     }
 
     @Test
-    public void empateEscolheNomeMaiusculoQuandoEleEstaPrimeiro() {
+    public void empateEscolheMenorNomeQuandoEstaPrimeiro() {
         MercadoFake minusculo = new MercadoFake("a")
                 .preco("LEI-0001", "1.00").frete("0.00");
         MercadoFake maiusculo = new MercadoFake("B")
@@ -74,7 +74,7 @@ public class VencedorCaracterizacaoTest {
 
         ResultadoRodada resultado = sistema.fecharRodada();
 
-        // A mudança do vencedor mostra que a ordem da lista decide o empate.
+        // A inversão da lista preserva o vencedor exigido pela RN-06.
         assertEquals("B", resultado.getMercadoVencedor());
         assertEquals(0, minusculo.chamadasComprar());
         assertEquals(1, maiusculo.chamadasComprar());

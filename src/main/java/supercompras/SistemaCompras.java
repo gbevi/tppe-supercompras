@@ -15,7 +15,9 @@ public class SistemaCompras {
 
     private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
 
-    private static final Comparator<Cotacao> COMPARADOR_POR_TOTAL = Comparator.comparing(Cotacao::total);
+    private static final Comparator<Cotacao> COMPARADOR_POR_TOTAL = Comparator
+            .comparing(Cotacao::total)
+            .thenComparing(Cotacao::nome);
 
     private static final String SEGUNDA_LISTA = "lista de compras rejeitada: o comprador já enviou uma lista nesta rodada";
 
