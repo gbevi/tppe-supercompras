@@ -1,0 +1,57 @@
+package supercompras;
+
+import static org.junit.Assert.assertEquals;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.Before;
+import org.junit.Test;
+
+/**
+ * Frente D, issue #19: ataca a precisão e a escala do dinheiro pelo fluxo público.
+ * BigDecimal preserva os decimais e BigInteger evita overflow no rateio em centavos.
+ * São defesas por tipos numéricos; o custo cresce com a quantidade de dígitos.
+ */
+public class DinheiroAtaqueTest {
+
+    private MercadoFake mercado;
+    private RepositorioEmMemoria repositorio;
+    private SistemaCompras sistema;
+
+    @Before
+    public void configurarCenario() {
+        mercado = new MercadoFake("Mercado A").frete("0.00").protocolo("P-1");
+        repositorio = new RepositorioEmMemoria();
+        sistema = new SistemaCompras(List.of(mercado), repositorio);
+    }
+
+    @Test
+    public void expoeTodosOsValoresMonetariosComEscalaDoisAposRateio() {
+        mercado.preco("LEI-0001", "0.125").frete("0.01");
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+        sistema.receberLista("bia", Map.of("LEI-0001", 1));
+        sistema.receberLista("caio", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        // A linha de 0.375 vira 0.38; o centavo do frete fica com ana.
+        assertEquals(new BigDecimal("0.39"), resultado.getTotalLote());
+        assertEquals(3, resultado.getPedidos().size());
+        conferirPedido(resultado.getPedidos().get(0), "ana", "0.13", "0.01", "0.14");
+        conferirPedido(resultado.getPedidos().get(1), "bia", "0.13", "0.00", "0.13");
+        conferirPedido(resultado.getPedidos().get(2), "caio", "0.12", "0.00", "0.12");
+        assertEquals(resultado.getPedidos(), repositorio.salvos());
+    }
+
+    private static void conferirPedido(Pedido pedido, String comprador,
+            String subtotal, String frete, String total) {
+        assertEquals(comprador, pedido.getCompradorId());
+        // equals de BigDecimal confere o valor e a escala, inclusive no zero.
+        assertEquals(Map.of("LEI-0001", new BigDecimal(subtotal)), pedido.getValoresPorSku());
+        assertEquals(new BigDecimal(subtotal), pedido.getSubtotal());
+        assertEquals(new BigDecimal(frete), pedido.getFrete());
+        assertEquals(new BigDecimal(total), pedido.getTotal());
+    }
+}
