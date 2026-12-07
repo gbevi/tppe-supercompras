@@ -217,4 +217,37 @@ public class FracionamentoTest {
 
         assertEquals(new BigDecimal("1.38"), resultado.getTotalLote());
     }
+
+    @Test
+    public void linhaRateadaEhExatamenteALinhaQueFormaOTotalDoLote() {
+        MercadoFake mercado = new MercadoFake("A")
+                .preco("LEI-0001", "0.077")
+                .frete("0.125")
+                .protocolo("P-A");
+
+        SistemaCompras sistema = new SistemaCompras(
+                List.of(mercado),
+                new RepositorioEmMemoria());
+
+        sistema.receberLista("ana", Map.of("LEI-0001", 2));
+        sistema.receberLista("bia", Map.of("LEI-0001", 3));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        BigDecimal somaDaLinha = BigDecimal.ZERO;
+        BigDecimal somaDosFretes = BigDecimal.ZERO;
+        BigDecimal somaDosTotais = BigDecimal.ZERO;
+
+        for (Pedido pedido : resultado.getPedidos()) {
+            somaDaLinha = somaDaLinha.add(
+                    pedido.getValoresPorSku().get("LEI-0001"));
+            somaDosFretes = somaDosFretes.add(pedido.getFrete());
+            somaDosTotais = somaDosTotais.add(pedido.getTotal());
+        }
+
+        assertEquals(new BigDecimal("0.38"), somaDaLinha);
+        assertEquals(new BigDecimal("0.12"), somaDosFretes);
+        assertEquals(new BigDecimal("0.50"), resultado.getTotalLote());
+        assertEquals(resultado.getTotalLote(), somaDosTotais);
+    }
 }
