@@ -57,4 +57,15 @@ public class TotalRodadaTest {
         // Soma os resultados de cada linha arredondada.
         assertEquals(new BigDecimal("0.24"), resultado.getTotalLote());
     }
+
+    @Test
+    public void arredondaFreteComHalfEvenESomaAoTotal() {
+        // O frete de 0.125 deve ser arredondado para 0.12.
+        mercadoA.preco("LEI-0001", "1.00").frete("0.125");
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals(new BigDecimal("1.12"), resultado.getTotalLote());
+    }
 }
