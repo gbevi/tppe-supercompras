@@ -94,6 +94,11 @@ final class RateioMaiorResto {
                     parcelas.get(comprador).add(BigInteger.ONE));
         }
 
+        assert parcelas.values().stream()
+            .reduce(BigInteger.ZERO, BigInteger::add)
+            .equals(totalCentavos)
+            : "O rateio deve conservar o total de centavos";
+
         return parcelas;
     }
 }
