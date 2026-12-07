@@ -15,6 +15,8 @@ public class SistemaCompras {
 
     private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
 
+    private static final Comparator<Cotacao> COMPARADOR_POR_TOTAL = Comparator.comparing(Cotacao::total);
+
     private static final String SEGUNDA_LISTA = "lista de compras rejeitada: o comprador já enviou uma lista nesta rodada";
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
@@ -84,7 +86,7 @@ public class SistemaCompras {
     private Cotacao getMelhorCotacao(List<Cotacao> cotacoes) {
         Cotacao melhorCotacao = null;
         for (Cotacao cotacao : cotacoes) {
-            if (melhorCotacao == null || cotacao.total().compareTo(melhorCotacao.total()) < 0) {
+            if (melhorCotacao == null || COMPARADOR_POR_TOTAL.compare(cotacao, melhorCotacao) < 0) {
                 melhorCotacao = cotacao;
             }
         }
