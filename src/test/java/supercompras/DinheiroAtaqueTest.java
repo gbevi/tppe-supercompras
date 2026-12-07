@@ -77,6 +77,21 @@ public class DinheiroAtaqueTest {
         assertEquals(1, mercado.chamadasComprar());
     }
 
+    @Test
+    public void precoComVinteCasasPreservaDigitosQueDecidemOArredondamento() {
+        mercado.preco("LEI-0001", "0.12500000000000000001");
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        // Está acima de 0.125: converter para double apagaria o último dígito.
+        assertEquals(new BigDecimal("0.13"), resultado.getTotalLote());
+        conferirPedido(resultado.getPedidos().get(0), "ana", "0.13", "0.00", "0.13");
+        // O preço unitário enviado ao mercado mantém todas as casas originais.
+        assertEquals(new BigDecimal("0.12500000000000000001"),
+                mercado.precosRecebidosNaCompra().get("LEI-0001"));
+    }
+
     private static void conferirPedido(Pedido pedido, String comprador,
             String subtotal, String frete, String total) {
         assertEquals(comprador, pedido.getCompradorId());
