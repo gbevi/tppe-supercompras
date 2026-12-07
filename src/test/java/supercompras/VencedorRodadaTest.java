@@ -12,6 +12,24 @@ import org.junit.Test;
 public class VencedorRodadaTest {
 
     @Test
+    public void desempataPorNomeIndependentementeDaOrdem() {
+        // String.compareTo coloca B antes de a, mesmo com a em primeiro na lista.
+        for (List<String> ordem : List.of(List.of("a", "B"), List.of("B", "a"))) {
+            MercadoFake primeiro = new MercadoFake(ordem.get(0))
+                    .preco("LEI-0001", "1.00").frete("0.00");
+            MercadoFake segundo = new MercadoFake(ordem.get(1))
+                    .preco("LEI-0001", "1.00").frete("0.00");
+            SistemaCompras sistema = new SistemaCompras(
+                    List.of(primeiro, segundo), new RepositorioEmMemoria());
+            sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+            ResultadoRodada resultado = sistema.fecharRodada();
+
+            assertEquals("Ordem dos mercados " + ordem, "B", resultado.getMercadoVencedor());
+        }
+    }
+
+    @Test
     public void permiteCompraComTotalIgualOuSuperiorAoAntigoLimite() {
         // Cada valor é verificado em uma rodada independente.
         for (String preco : List.of("999999999.00", "1000000000.00")) {
