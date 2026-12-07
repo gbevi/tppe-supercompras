@@ -2,6 +2,19 @@
 
 O enunciado completo está no [README.md](README.md). Este arquivo define **quem faz o quê** e as regras de processo.
 
+## Grupo: swifties
+
+| Integrante | Matrícula | Git | Membro |
+|---|---|---|---|
+| Arthur Augusto Rezende da Paixão | 211031600 | @pxarthur | M5 |
+| Gabriel Dantas Bevilaqua Mendes | 231038072 | @gbevi | M7 |
+| Gabriel Henrique Castelo Costa | 221008051 | @GabrielCastelo-31 | M4 |
+| Isaac Batista Pessoa de Moraes | 222037568 | @isaacbatista26 | M6 |
+| Mayara Marques Silva | 231035731 | @maymarquee | M8 |
+| Pedro Paulo Santos Almeida | 221008688 | @Pedrin0030 | M3 |
+| Philipe Barbosa de Morais | 211062830 | @PhMoraiis | M2 |
+| Samuel Ricardo Dias da Silva | 211031495 | @SamuelRicardoDS | M1 |
+
 ## Divisão por integrante
 
 Cada integrante é dono de uma área e passa pelas **quatro frentes** dentro dela

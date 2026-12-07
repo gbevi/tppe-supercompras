@@ -1,7 +1,19 @@
 # Relatório do grupo: Compras Coletivas de Supermercado
 
-**Grupo:** _(nome do grupo)_
-**Integrantes (8):** _(nome, matrícula, @usuário no Git)_
+**Grupo:** swifties
+
+**Integrantes (8):**
+
+| Integrante | Matrícula | Git | Área |
+|---|---|---|---|
+| Arthur Augusto Rezende da Paixão | 211031600 | @pxarthur | M5 · Fracionamento e formato |
+| Gabriel Dantas Bevilaqua Mendes | 231038072 | @gbevi | M7 · Persistência JDBC e SQL seguro |
+| Gabriel Henrique Castelo Costa | 221008051 | @GabrielCastelo-31 | M4 · Total, desempate e dinheiro |
+| Isaac Batista Pessoa de Moraes | 222037568 | @isaacbatista26 | M6 · Compra, fail-over e encerramento |
+| Mayara Marques Silva | 231035731 | @maymarquee | M8 · Infra, dublês e imutabilidade |
+| Pedro Paulo Santos Almeida | 221008688 | @Pedrin0030 | M3 · Cotação e mercado hostil |
+| Philipe Barbosa de Morais | 211062830 | @PhMoraiis | M2 · Lista de compras e lote |
+| Samuel Ricardo Dias da Silva | 211031495 | @SamuelRicardoDS | M1 · Entrada, mensagens e logs |
 
 > Este relatório é o seu roteiro para a defesa oral. Preencha com **fatos verificáveis** (hashes de commit, nomes de testes). Ele não substitui o domínio individual do código.
 >
