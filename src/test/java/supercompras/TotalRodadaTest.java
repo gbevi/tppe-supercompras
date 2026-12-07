@@ -78,4 +78,15 @@ public class TotalRodadaTest {
         assertEquals(new BigDecimal("0.14"), resultado.getTotalLote());
     }
 
+    @Test
+    public void multiplicaPrecoPelaQuantidadeAntesDeArredondar() {
+        // Arredonda a linha de 0.405, preservando a precisão do preço original.
+        mercadoA.preco("LEI-0001", "0.135");
+        sistema.receberLista("ana", Map.of("LEI-0001", 3));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals(new BigDecimal("0.40"), resultado.getTotalLote());
+    }
+
 }
