@@ -93,7 +93,13 @@ final class Cotador {
                     .setScale(2, RoundingMode.HALF_EVEN);
             totalItens = totalItens.add(valorDaLinha);
         }
-        return totalItens.add(frete.setScale(2, RoundingMode.HALF_EVEN));
+        BigDecimal totalVenda = totalItens.add(frete.setScale(2, RoundingMode.HALF_EVEN));
+
+        // Confere o resultado do cálculo interno, após a validação dos dados externos.
+        assert totalVenda.scale() == 2 : "total da cotação deve ter escala 2";
+        assert totalVenda.signum() >= 0 : "total da cotação não pode ser negativo";
+
+        return totalVenda;
     }
 
     private void registrarDesqualificacao(String nome, String motivo) {
