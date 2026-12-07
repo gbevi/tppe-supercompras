@@ -40,6 +40,33 @@ public class CompraComFailoverTest {
     }
 
     @Test
+    public void failoverUsaTotalArredondadoComFreteDaCotacao() {
+        List<String> tentativas = new ArrayList<>();
+        MercadoFake comFreteCaro = new MercadoFake("Itens mais baratos")
+                .preco("LEI-0001", "4.99")
+                .frete("1.00");
+        MercadoFake primeiroNoEmpate = new MercadoFake("B")
+                .preco("LEI-0001", "5.005")
+                .falhaAoComprar(new MercadoIndisponivelException("fora do ar"));
+        MercadoFake vencedor = new MercadoFake("a")
+                .preco("LEI-0001", "5.004")
+                .protocolo("P-A");
+        SistemaCompras sistema = new SistemaCompras(List.of(
+                new MercadoComRegistroDeTentativas(comFreteCaro, tentativas),
+                new MercadoComRegistroDeTentativas(vencedor, tentativas),
+                new MercadoComRegistroDeTentativas(primeiroNoEmpate, tentativas)),
+                new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals(List.of("B", "a"), tentativas);
+        assertEquals("a", resultado.getMercadoVencedor());
+        assertEquals("P-A", resultado.getProtocolo());
+        assertEquals(new BigDecimal("5.00"), resultado.getTotalLote());
+    }
+
+    @Test
     public void tentaComprarUmaVezDeMercadoCadastradoDuasVezes() {
         MercadoFake repetido = new MercadoFake("Mais barato")
                 .preco("LEI-0001", "5.00")

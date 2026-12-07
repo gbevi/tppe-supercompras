@@ -7,15 +7,14 @@ import java.util.Map;
 import org.junit.Test;
 
 /**
- * Testes de caracterização do comportamento LEGADO na cotação.
+ * Regressão da escolha pelo total completo, originada na caracterização.
  *
- * <p>Mantém apenas o comportamento legado fora do escopo da RN-04 (escolha do
- * vencedor ignorando frete), que será substituído pela RN-05 (M4).
+ * <p>A expectativa foi atualizada com a correção da RN-05 (M4).
  */
 public class CotacaoCaracterizacaoTest {
 
     @Test
-    public void freteNaoEntraNaEscolhaDoVencedor() {
+    public void freteEntraNaEscolhaDoVencedor() {
         // Itens mais baratos (5.00), mas frete absurdo (100.00) -> total real 105.00
         MercadoFake freteCaro = new MercadoFake("FreteCaro")
                 .preco("LEI-0001", "5.00")
@@ -30,10 +29,10 @@ public class CotacaoCaracterizacaoTest {
         SistemaCompras sistema = new SistemaCompras(List.of(freteCaro, freteGratis), new RepositorioEmMemoria());
         sistema.receberLista("ana", Map.of("LEI-0001", 1));
 
-        // RN-04 consulta frete() na cotação, mas o legado ainda ignora o frete na escolha (RN-05)
+        // RN-05 considera o frete para escolher a venda de menor total.
         ResultadoRodada resultado = sistema.fecharRodada();
 
-        assertEquals("FreteCaro", resultado.getMercadoVencedor());
+        assertEquals("FreteGratis", resultado.getMercadoVencedor());
         assertEquals(1, freteCaro.chamadasFrete());
         assertEquals(1, freteGratis.chamadasFrete());
     }

@@ -12,14 +12,14 @@ final class Cotacao {
     private final String nome;
     private final Map<String, BigDecimal> precosUnitarios;
     private final BigDecimal frete;
-    private final double total;
+    private final BigDecimal total;
 
     Cotacao(
             Mercado mercado,
             String nome,
             Map<String, BigDecimal> precosUnitarios,
             BigDecimal frete,
-            double total) {
+            BigDecimal total) {
         this.mercado = mercado;
         this.nome = nome;
         this.precosUnitarios = precosUnitarios;
@@ -43,7 +43,7 @@ final class Cotacao {
         return frete;
     }
 
-    double total() {
+    BigDecimal total() {
         return total;
     }
 }
