@@ -80,4 +80,19 @@ public class VencedorRodadaTest {
         assertEquals(new BigDecimal("0.12"), resultado.getTotalLote());
     }
 
+    @Test
+    public void menorTotalPrevaleceSobreOrdemDosNomes() {
+        MercadoFake mercadoA = new MercadoFake("A")
+                .preco("LEI-0001", "2.00").frete("0.00");
+        MercadoFake mercadoZ = new MercadoFake("Z")
+                .preco("LEI-0001", "1.00").frete("0.00");
+        SistemaCompras sistema = new SistemaCompras(
+                List.of(mercadoA, mercadoZ), new RepositorioEmMemoria());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals("Z", resultado.getMercadoVencedor());
+        assertEquals(new BigDecimal("1.00"), resultado.getTotalLote());
+    }
 }
