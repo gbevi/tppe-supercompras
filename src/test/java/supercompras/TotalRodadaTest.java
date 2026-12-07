@@ -89,4 +89,14 @@ public class TotalRodadaTest {
         assertEquals(new BigDecimal("0.40"), resultado.getTotalLote());
     }
 
+    @Test
+    public void expoeTotalDecimalComEscalaDois() {
+        mercadoA.preco("LEI-0001", "0.10");
+        sistema.receberLista("ana", Map.of("LEI-0001", 3));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        // BigDecimal.equals também verifica as duas casas decimais.
+        assertEquals(new BigDecimal("0.30"), resultado.getTotalLote());
+    }
 }
