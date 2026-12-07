@@ -1,8 +1,6 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -13,7 +11,7 @@ import org.junit.Test;
 
 public class TotalRodadaTest {
 
-    private MercadoFake mercadoA, mercadoB;
+    private MercadoFake mercadoA;
     private RepositorioEmMemoria repositorio;
     private SistemaCompras sistema;
 
@@ -68,4 +66,16 @@ public class TotalRodadaTest {
 
         assertEquals(new BigDecimal("1.12"), resultado.getTotalLote());
     }
+
+    @Test
+    public void arredondaLinhaComHalfEvenParaCima() {
+        // O centavo par mais próximo de 0.135 é 0.14.
+        mercadoA.preco("LEI-0001", "0.135");
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        assertEquals(new BigDecimal("0.14"), resultado.getTotalLote());
+    }
+
 }
