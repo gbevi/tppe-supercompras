@@ -15,7 +15,9 @@ public class SistemaCompras {
 
     private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
 
-    private static final double LIMITE_INICIAL_TOTAL_COTACAO = 999999999;
+    private static final Comparator<Cotacao> ORDEM_DAS_COTACOES = Comparator
+            .comparing(Cotacao::total)
+            .thenComparing(Cotacao::nome);
 
     private static final String SEGUNDA_LISTA = "lista de compras rejeitada: o comprador já enviou uma lista nesta rodada";
 
@@ -67,11 +69,8 @@ public class SistemaCompras {
 
     private Cotacao getMelhorCotacao(List<Cotacao> cotacoes) {
         Cotacao melhorCotacao = null;
-        double melhorTotal = LIMITE_INICIAL_TOTAL_COTACAO;
         for (Cotacao cotacao : cotacoes) {
-            // frete a gente soma depois
-            if (cotacao.total() < melhorTotal) {
-                melhorTotal = cotacao.total();
+            if (melhorCotacao == null || ORDEM_DAS_COTACOES.compare(cotacao, melhorCotacao) < 0) {
                 melhorCotacao = cotacao;
             }
         }
@@ -169,8 +168,8 @@ public class SistemaCompras {
         Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
         String protocolo = compra.protocolo();
         BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
+        BigDecimal totalLote = melhorCotacao != null ? melhorCotacao.total() : null;
 
-        BigDecimal totalLote = new BigDecimal("0.00");
         List<Pedido> pedidos = new ArrayList<>();
 
         if (listas.isEmpty()) {
@@ -203,14 +202,12 @@ public class SistemaCompras {
                     subtotais.get(comprador),
                     fretes.get(comprador));
 
-            totalLote = totalLote.add(p.getTotal());
 
             pedidos.add(p);
             repo.salvar(p);
         }
 
-        return new ResultadoRodada(
-                nomeVencedor, protocolo, totalLote, pedidos);
+        return new ResultadoRodada(nomeVencedor, protocolo, totalLote, pedidos);
     }
 
     private Pedido montarPedido(

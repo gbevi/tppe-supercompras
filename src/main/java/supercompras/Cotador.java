@@ -1,6 +1,7 @@
 package supercompras;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -76,19 +77,23 @@ final class Cotador {
             registrarDesqualificacao(nome, "frete nulo ou negativo");
             return Optional.empty();
         }
-        double total = calcularTotal(precosDoLote, lote);
-        return Optional.of(new Cotacao(mercado, nome, precosDoLote, frete, total));
+        BigDecimal totalVenda = calcularTotalVenda(precosDoLote, lote, frete);
+        return Optional.of(new Cotacao(mercado, nome, precosDoLote, frete, totalVenda));
     }
 
-    private double calcularTotal(Map<String, BigDecimal> precosDoLote, Map<String, Integer> lote) {
-        double totalItens = 0;
+    private BigDecimal calcularTotalVenda(
+            Map<String, BigDecimal> precosDoLote,
+            Map<String, Integer> lote,
+            BigDecimal frete) {
+        BigDecimal totalItens = new BigDecimal("0.00");
         for (String sku : lote.keySet()) {
-            double precoUnitario = precosDoLote.get(sku).doubleValue();
+            BigDecimal precoUnitario = precosDoLote.get(sku);
             int quantidade = lote.get(sku);
-            double valorDaLinha = precoUnitario * quantidade;
-            totalItens += valorDaLinha;
+            BigDecimal valorDaLinha = precoUnitario.multiply(BigDecimal.valueOf(quantidade))
+                    .setScale(2, RoundingMode.HALF_EVEN);
+            totalItens = totalItens.add(valorDaLinha);
         }
-        return totalItens;
+        return totalItens.add(frete.setScale(2, RoundingMode.HALF_EVEN));
     }
 
     private void registrarDesqualificacao(String nome, String motivo) {
