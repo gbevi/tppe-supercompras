@@ -45,6 +45,18 @@ public class DinheiroAtaqueTest {
         assertEquals(resultado.getPedidos(), repositorio.salvos());
     }
 
+    @Test
+    public void valoresInteirosEZerosMantemDuasCasasDecimais() {
+        mercado.preco("LEI-0001", "1").frete("0");
+        sistema.receberLista("ana", Map.of("LEI-0001", 2));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        // Mesmo recebendo valores sem casas decimais, a saída deve ter escala 2.
+        assertEquals(new BigDecimal("2.00"), resultado.getTotalLote());
+        conferirPedido(resultado.getPedidos().get(0), "ana", "2.00", "0.00", "2.00");
+    }
+
     private static void conferirPedido(Pedido pedido, String comprador,
             String subtotal, String frete, String total) {
         assertEquals(comprador, pedido.getCompradorId());
