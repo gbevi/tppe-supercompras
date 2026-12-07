@@ -9,10 +9,6 @@
 
 ## 1. Visão geral da arquitetura
 
-_Resp.: Membro 8 (consolida), com um parágrafo de cada integrante sobre a sua parte._
-
-_Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades). Um diagrama simples é bem-vindo._
-
 **Antes (legado).** Tudo em `SistemaCompras.fecharRodada`: agrupar, cotar, escolher, comprar, ratear e persistir num só método. `SistemaCompras` tinha campos públicos e um contador estático sem uso; `Pedido` era montado por 9 setters e `ResultadoRodada` por campos públicos gravados de fora.
 
 ```mermaid
@@ -43,49 +39,80 @@ classDiagram
     PedidoRepositorio <|.. PedidoRepositorioJdbc
 ```
 
-**Depois (o que está na `main`).** `Pedido` e `ResultadoRodada` nascem completos pelo construtor e não mudam mais. `SistemaCompras` tem os campos encapsulados, delega a lista e o lote a `ListaDeCompras` e `Lote` e a montagem de cada pedido a `montarPedido`. A cotação, a escolha do vencedor, a compra, o frete e a gravação ainda estão em linha dentro de `fecharRodada`: cada etapa sai com o seu dono.
+**Depois (o que está na `main` na entrega).** `SistemaCompras` virou o orquestrador da rodada e cada regra tem uma classe dona. `receberLista` passa pela barricada (`IdentificadorDeComprador`, `ListaDeCompras.validada`) e só guarda a cópia validada. `fecharRodada` segue as etapas do enunciado: recusa rodada sem listas (RN-10), agrupa o lote imutável (`Lote`, RN-03), cota e desqualifica mercados (`Cotador`/`Cotacao`, RN-04), ordena por total e nome (RN-05/RN-06), compra com fail-over (`comprarComFailover`, RN-08), reparte pelo maior resto (`Rateio`/`RateioMaiorResto`, RN-07), monta pedidos imutáveis e grava um a um, juntando as falhas numa `PersistenciaException` (RN-10). Valores externos só vão para o log por `LogSeguro` (RN-11). O repositório JDBC usa consultas parametrizadas e uma transação por pedido (RN-11/RN-12).
 
 ```mermaid
 classDiagram
     class SistemaCompras {
         -List~Mercado~ mercados
         -PedidoRepositorio repo
+        -Map listas
         +receberLista(compradorId, itens)
         +fecharRodada() ResultadoRodada
-        -agruparLote() Lote
+        -ordenarCotacoes(cotacoes)
+        -comprarComFailover(cotacoes, lote)
+        -persistirPedidos(compra) ResultadoRodada
         -montarPedido(...) Pedido
     }
+    class IdentificadorDeComprador {
+        noFormato(id)$ boolean
+        validado(id)$ String
+    }
     class ListaDeCompras {
+        validada(comprador, itens)$ ListaDeCompras
         compradorId()
         itens()
     }
     class Lote {
         agrupar(listas)$ Lote
-        itens()
+        itens() mapa imutável
+    }
+    class Cotador {
+        cotarTodos(mercados, lote) List~Cotacao~
+    }
+    class Cotacao {
+        <<final>>
+        mercado, nome, precosUnitarios, frete, total
+    }
+    class Rateio {
+        ratearSku(linha, quantidades)$
+        ratearFrete(frete, subtotais)$
+    }
+    class RateioMaiorResto {
+        ratear(centavos, pesos)$
+    }
+    class LogSeguro {
+        umaLinha(valorExterno)$ String
     }
     class Pedido {
         <<final>>
-        -campos private final
         +Pedido(9 valores)
         +getters do contrato
     }
     class ResultadoRodada {
         <<final>>
-        -campos private final
         +ResultadoRodada(mercado, protocolo, totalLote, pedidos)
         +getters do contrato
     }
-    SistemaCompras --> ListaDeCompras
-    SistemaCompras ..> Lote
-    SistemaCompras --> Mercado
-    SistemaCompras --> PedidoRepositorio
+    SistemaCompras ..> IdentificadorDeComprador : RN-01
+    SistemaCompras --> ListaDeCompras : RN-02
+    SistemaCompras ..> Lote : RN-03
+    SistemaCompras ..> Cotador : RN-04
+    Cotador ..> Cotacao
+    Cotador --> Mercado : cotar e frete
+    Cotador ..> LogSeguro
+    SistemaCompras --> Mercado : comprar (RN-08)
+    SistemaCompras ..> Rateio : RN-07
+    Rateio ..> RateioMaiorResto
     SistemaCompras ..> Pedido : construtor
     SistemaCompras ..> ResultadoRodada : construtor
+    SistemaCompras --> PedidoRepositorio : RN-10
     PedidoRepositorio <|.. PedidoRepositorioJdbc
+    PedidoRepositorioJdbc ..> IdentificadorDeComprador : busca
     PedidoRepositorioJdbc ..> Pedido : construtor
 ```
 
-_`ListaDeCompras` e `Lote` são do M2 (PR #55). Ainda fora do diagrama porque não estão na `main`: `Cotador`/`Cotacao` (M3, PR #60, aberto). As etapas de total (M4), rateio (M5) e compra/persistência (M6) serão extraídas pelos respectivos donos, e o diagrama recebe cada classe quando ela entrar na `main`._
+_Donos: `IdentificadorDeComprador` e `LogSeguro` (M1), `ListaDeCompras` e `Lote` (M2), `Cotador` e `Cotacao` (M3), total e desempate em `Cotador.calcularTotalVenda` e `ORDEM_DAS_COTACOES` (M4), `Rateio` e `RateioMaiorResto` (M5), `comprarComFailover` e `persistirPedidos` (M6), `PedidoRepositorioJdbc` (M7), `Pedido`, `ResultadoRodada` e `montarPedido` (M8). O que ainda não saiu de `SistemaCompras`: `ratearItens` e `calcularSubtotais` preparam a entrada do `Rateio` dentro do orquestrador; uma próxima extração juntaria os dois com `montarPedido` numa classe de fracionamento (ver seção 7, M8)._
 
 **Por área (antes → depois):**
 
@@ -95,7 +122,7 @@ _`ListaDeCompras` e `Lote` são do M2 (PR #55). Ainda fora do diagrama porque n�
 - **M4, total e desempate:** _(a preencher pelo M4)_
 - **M5, rateio e formato:** antes, o fracionamento arredondava os valores individualmente e dividia o frete igualmente; depois, `Rateio` calcula as parcelas por SKU e frete, `RateioMaiorResto` distribui os centavos proporcionalmente com aritmética exata e `SistemaCompras` monta os pedidos ordenados, com valores monetários em `BigDecimal` de escala 2 (RN-07 e RN-09).
 - **M6, compra e encerramento:** antes, `fecharRodada()` tentava comprar apenas do vencedor, podia gravar pedidos com protocolo nulo e interrompia a persistência na primeira falha. Na branch do M6, `ordenarCotacoes` prepara o fail-over, `comprarComFailover` retorna a primeira compra confirmada e `persistirPedidos` grava cada pedido em ordem de comprador. A montagem usa o `Rateio` extraído para calcular frete individual, valores por SKU e arredondamentos. A rodada consome as listas após a confirmação, mesmo se a persistência falhar.
-- **M7, persistência** _(rascunho, aguardando o M7)_: antes, `PedidoRepositorioJdbc` concatenava SQL, engolia `SQLException` com `printStackTrace` e não fechava recursos; depois, usa consultas parametrizadas, try-with-resources, uma transação por `salvar` com o autocommit restaurado e falhas como `PersistenciaException` (RN-11, RN-12).
+- **M7, persistência**: antes, `PedidoRepositorioJdbc` concatenava SQL, engolia `SQLException` com `printStackTrace` e não fechava recursos; depois, usa consultas parametrizadas, try-with-resources, uma transação por `salvar` com o autocommit restaurado e falhas como `PersistenciaException` (RN-11, RN-12).
 - **M8, objetos de resultado:** antes, `Pedido` tinha 9 setters e `ResultadoRodada` campos públicos, montados de fora por `fecharRodada`; depois, os dois são finais e imutáveis, nascem completos pelo construtor e copiam as coleções (RN-12), e a montagem de cada pedido está em `SistemaCompras.montarPedido`.
 
 ## 2. Code smells e refatorações
@@ -124,13 +151,12 @@ _`ListaDeCompras` e `Lote` são do M2 (PR #55). Ainda fora do diagrama porque n�
 | 7.1 | M7 @gbevi | Texto mágico: 6 comandos SQL soltos no meio dos métodos | `PedidoRepositorioJdbc` | *Replace Magic Literal* (constantes nomeadas) | `PedidoRepositorioJdbcCaracterizacaoTest` (7 testes, verdes entre cada passo; arquivo removido em `e860120`/`e1bf334`/`18801e0` conforme cada RN entrou) | `85aaa97` |
 | 7.2 | M7 @gbevi | Método longo e responsabilidades misturadas: `buscarPorComprador` com 26 linhas fazendo consulta, mapeamento e consulta aninhada | `PedidoRepositorioJdbc` | *Extract Method*: `criarEsquema`, `inserirPedido`, `inserirItens`, `mapearPedido`, `carregarItens` | `PedidoRepositorioJdbcCaracterizacaoTest` (7 testes, verdes entre cada passo; arquivo removido em `e860120`/`e1bf334`/`18801e0` conforme cada RN entrou) | `ef7b0d7` |
 | 7.3 | M7 @gbevi | Exceção engolida: três `catch (SQLException e) { e.printStackTrace(); }` | `PedidoRepositorioJdbc` | *Replace Error Code with Exception*: `PersistenciaException` com a causa original | `PedidoRepositorioJdbcRobustezTest.falhaSqlViraPersistenciaExceptionComACausaOriginal` | `18801e0` |
-| 8 | M8 | Campo público (dados expostos): 4 campos públicos gravados de fora por `fecharRodada`; `mercados` e `repo` públicos | `ResultadoRodada`, `SistemaCompras` | *Encapsulate Field* (construtor `3513ade`, migração dos chamadores `60524cc`, campos `private final`) | `ResultadoDaRodadaCaracterizacaoTest` (4 testes, só pelos getters; `c7e4af3`) | `ba01082` · `fa66bbd` |
-| 8.1 | M8 | Objeto de valor mutável: `Pedido` montado por 9 setters, alterável depois de pronto | `Pedido`, `SistemaCompras.fecharRodada`, `PedidoRepositorioJdbc.mapearPedido` | *Remove Setting Method* (introduz construtor `5b0366d`, migra chamadores `60524cc`/`4d4ea81`, remove setters e torna a classe `final`) | `ResultadoDaRodadaCaracterizacaoTest` + suíte do M7 (38 testes) | `2291408` |
-| 8.2 | M8 | Método longo: a montagem de cada pedido (valores, subtotal, frete, total) dentro do laço de `fecharRodada` | `SistemaCompras.fecharRodada` | *Extract Method* `montarPedido` | `ResultadoDaRodadaCaracterizacaoTest` (confere `totalLote` idêntico) | `a183afe` |
-| 8.3 | M8 | Estado estático e código morto: `static int contador` incrementado e nunca lido | `SistemaCompras` | *Remove Dead Code* | `ResultadoDaRodadaCaracterizacaoTest` | `fa66bbd` |
-| 8.4 | M8 | Código duplicado: as duas cópias defensivas do construtor repetiam a mesma expressão | `Pedido` | *Extract Method* `copiaNaoModificavel` | `ObjetosDevolvidosAtaqueTest` | `0e3dd35` |
+| 8 | M8 @maymarquee | Campo público (dados expostos): 4 campos públicos gravados de fora por `fecharRodada`; `mercados` e `repo` públicos | `ResultadoRodada`, `SistemaCompras` | *Encapsulate Field* (construtor `3513ade`, migração dos chamadores `60524cc`, campos `private final`) | `ResultadoDaRodadaCaracterizacaoTest` (4 testes, só pelos getters; `c7e4af3`) | `ba01082` · `fa66bbd` |
+| 8.1 | M8 @maymarquee | Objeto de valor mutável: `Pedido` montado por 9 setters, alterável depois de pronto | `Pedido`, `SistemaCompras.fecharRodada`, `PedidoRepositorioJdbc.mapearPedido` | *Remove Setting Method* (introduz construtor `5b0366d`, migra chamadores `60524cc`/`4d4ea81`, remove setters e torna a classe `final`) | `ResultadoDaRodadaCaracterizacaoTest` + suíte do M7 (38 testes) | `2291408` |
+| 8.2 | M8 @maymarquee | Método longo: a montagem de cada pedido (valores, subtotal, frete, total) dentro do laço de `fecharRodada` | `SistemaCompras.fecharRodada` | *Extract Method* `montarPedido` | `ResultadoDaRodadaCaracterizacaoTest` (confere `totalLote` idêntico) | `a183afe` |
+| 8.3 | M8 @maymarquee | Estado estático e código morto: `static int contador` incrementado e nunca lido | `SistemaCompras` | *Remove Dead Code* | `ResultadoDaRodadaCaracterizacaoTest` | `fa66bbd` |
+| 8.4 | M8 @maymarquee | Código duplicado: as duas cópias defensivas do construtor repetiam a mesma expressão | `Pedido` | *Extract Method* `copiaNaoModificavel` | `ObjetosDevolvidosAtaqueTest` | `0e3dd35` |
 
-_Cada integrante registra **pelo menos dois** smells/refatorações da sua área (adicione linhas abaixo da sua)._
 
 _Nota do M2: as classes extraídas em 2.3 e 2.4 nasceram valores pela metade, de propósito. Campos `final` e sem setters, mas ainda guardando os mapas por referência, como o legado: tornar o conteúdo imutável mudaria comportamento e quebraria a caracterização. A imutabilidade do lote entrou depois como RN-03 e a cópia da lista como RN-02 (seção 3), cada uma com o seu commit `test:` vermelho._
 
@@ -155,7 +181,7 @@ _Nota do M8: dois fatos que o `git log` não mostra sozinho. (1) O `60524cc` (`r
 | RN-09 | M5 @pxarthur | `FracionamentoTest.devolvePedidosOrdenadosPorIdentificadorDoComprador`, `.conservaTotalDosPedidosComFreteFracionado`; `FracionamentoCaracterizacaoTest.pedidosOrdenadosPorCompradorComEscalaDois`, `ResultadoDaRodadaCaracterizacaoTest.pedidoTrazValoresComEscalaDoisEFreteProporcional` e `TotalLoteCaracterizacaoTest.verificaConservacaoDoTotalLote`. Os valores monetários são comparados com `assertEquals` em `BigDecimal`, incluindo a escala. A equivalência com o total da cotação vencedora ainda depende da validação integrada com a RN-05 (M4). | `8aff985` · `97c969b` | `35b3b26` · `f0b3484` | — (comentários dos testes atualizados em `6621874`) |
 | RN-10 | M6 | `EncerramentoDaRodadaTest`: rodada sem listas, inclusive após sucesso, gravação em ordem de comprador, continuidade após falha, exceção com contexto e encerramento sem repetir a compra após falha de persistência | **Rodada vazia:** `d193dc3`<br>**Ordem e continuidade:** `b75887d`<br>**Contexto e agregação:** `bd9536c`<br>**Encerramento após falha:** `71f4281` | Na mesma ordem: `fddf9f1` · `ade53d5` · `f9e1b60` · `1d8b624` | `persistirPedidos` já havia sido extraído na frente B (`b51b7b4`) |
 | RN-11 | M7 @gbevi (SQL) · M1 @SamuelRicardoDS (logs) | `PedidoRepositorioJdbcSqlSeguroTest` (8 testes) · `PedidoRepositorioJdbcAtaqueTest` (injeção e log) · `LogSeguroAtaqueTest` (3 testes: nome de mercado hostil pelo contrato, login forjado no identificador e parâmetros do `LogRecord`) · `LogSeguroTest` (8 testes: texto visível literal, nulo, quebras de linha, separadores Unicode, controles de terminal, formatação invisível, corte do valor gigante sem partir par substituto) | `6b3edff` · `f03ab77` · `b174875` · `ed29c17` · `f2d5570` | `e860120` · `ac131fa` · `aeeb84c` · `70f07c4` · `6274435` | — |
-| RN-12 | M8 (objetos devolvidos) · M7 @gbevi (JDBC) | M8: `ObjetosDevolvidosImutaveisTest` (5 testes) e `ObjetosDevolvidosAtaqueTest.alterarAListaUsadaParaConstruirOResultadoNaoMudaOResultado` · M7: `PedidoRepositorioJdbcRobustezTest` (12 testes) · `PedidoRepositorioJdbcAtaqueTest` (falha injetada) | M8: `f856aa9` · `3d14b7d` · `81c1b3c` · `5984090` · M7: `94a314c` · `9211290` · `d617289` | M8: `100ce29` · `3ae3d2e` · `4ab9290` · `b2384af` · M7: `e1bf334` · `18801e0` · `92dd26f` | M8: `0e3dd35` (*Extract Method* `copiaNaoModificavel`) · M7: — |
+| RN-12 | M8 @maymarquee (objetos devolvidos) · M7 @gbevi (JDBC) | M8: `ObjetosDevolvidosImutaveisTest` (5 testes) e `ObjetosDevolvidosAtaqueTest.alterarAListaUsadaParaConstruirOResultadoNaoMudaOResultado` · M7: `PedidoRepositorioJdbcRobustezTest` (12 testes) · `PedidoRepositorioJdbcAtaqueTest` (falha injetada) | M8: `f856aa9` · `3d14b7d` · `81c1b3c` · `5984090` · M7: `94a314c` · `9211290` · `d617289` | M8: `100ce29` · `3ae3d2e` · `4ab9290` · `b2384af` · M7: `e1bf334` · `18801e0` · `92dd26f` | M8: `0e3dd35` (*Extract Method* `copiaNaoModificavel`) · M7: — |
 
 _Nota do M8: o `5984090` pegou um defeito do próprio verde anterior. O `100ce29` devolvia a lista por `Collections.unmodifiableList`, que é só uma visão: quem guardava a lista usada na construção ainda mudava o resultado; o `b2384af` passou a copiar com `List.copyOf`. Nos ciclos da RN-12, a caracterização do legado mutável (`ObjetosDeResultadoCaracterizacaoTest`) sai no próprio commit `test:` vermelho, que declara o comportamento novo e tira o teste que o contradiz; assim o vermelho vem só do teste novo._
 
@@ -194,10 +220,10 @@ _Defesa em excesso também é defeito. Cite pelo menos três lugares onde o grup
 | M7 @gbevi | `PedidoRepositorioJdbc.salvar` e o construtor | Não validamos `pedido` nem `conexao` com `EntradaInvalidaException`: usamos `Objects.requireNonNull`, que lança `NullPointerException` | O repositório não é fronteira com o usuário, é fronteira interna. Argumento nulo aqui é defeito de quem chama (o `SistemaCompras`), não entrada hostil: é pré-condição, não barricada. Tratar como entrada inválida esconderia um bug do próprio sistema atrás de uma exceção de domínio |
 | M7 @gbevi | `PedidoRepositorioJdbc.salvar`, restauração do autocommit | Não protegemos o caso de `setAutoCommit` falhar no `finally` enquanto outra exceção sobe | A exceção original se perde (semântica do Java), mas preservá-la exigiria `addSuppressed` manual e um `try/catch` aninhado a mais, num cenário em que a conexão já está inutilizável de qualquer forma. O custo em legibilidade não se paga |
 | M7 @gbevi | `PedidoRepositorioJdbc.buscarPorComprador` | Não lançamos `EntradaInvalidaException` para identificador fora do formato: devolvemos lista vazia | A RN-11 permite os dois. Lista vazia não revela ao atacante se o identificador existe ou se só foi malformado, e evita que uma consulta hostil vire exceção propagada pelo sistema |
-| M8 | Construtor de `Pedido` | Não usamos `Map.copyOf`, que seria uma linha só | `Map.copyOf` rejeita valor nulo, e um pedido lido do banco pode ter `valor` nulo num item (leitura tolerante do M7). A cópia com `new LinkedHashMap` aceita nulo e preserva a ordem. Travado por `ObjetosDevolvidosAtaqueTest.pedidoAceitaValorNuloComoOLidoDoBancoEContinuaProtegido`. A cópia também não é blindada contra mapa hostil (um `size()` mentiroso vira cópia vazia, o que o M2 trata em `ListaDeCompras.copiar`), porque o `Pedido` não recebe entrada externa: só mapas montados pelo próprio sistema |
-| M8 | Mapas de `Pedido` e lista de `ResultadoRodada` | Não fazemos cópia profunda dos elementos | `String` e `Integer` são classes finais e imutáveis, e o próprio `Pedido` é imutável. `BigDecimal` não é `final` (uma subclasse poderia ser mutável), mas todo `BigDecimal` do `Pedido` é criado pelo sistema ou lido do banco, nunca recebido de fora. Cópia rasa basta; copiar cada elemento só gastaria memória |
-| M8 | `Pedido` (campos de identificação e dinheiro) | Não validamos formato de `id`, comprador ou escala dos valores no construtor | `Pedido` é objeto interno, criado só pelo sistema e pelo repositório. A barricada fica na fronteira (`receberLista`, mercados); validar de novo dentro seria defesa em excesso e duplicaria regras de outras áreas |
-| M8 | `PedidoRepositorioJdbc.carregarItens` | Não removemos o `unmodifiableMap` do M7, que ficou redundante | O `Pedido` já copia e protege, mas o embrulho é O(1) e faz parte da defesa documentada do M7 na seção 4. Remover não traria ganho |
+| M8 @maymarquee | Construtor de `Pedido` | Não usamos `Map.copyOf`, que seria uma linha só | `Map.copyOf` rejeita valor nulo, e um pedido lido do banco pode ter `valor` nulo num item (leitura tolerante do M7). A cópia com `new LinkedHashMap` aceita nulo e preserva a ordem. Travado por `ObjetosDevolvidosAtaqueTest.pedidoAceitaValorNuloComoOLidoDoBancoEContinuaProtegido`. A cópia também não é blindada contra mapa hostil (um `size()` mentiroso vira cópia vazia, o que o M2 trata em `ListaDeCompras.copiar`), porque o `Pedido` não recebe entrada externa: só mapas montados pelo próprio sistema |
+| M8 @maymarquee | Mapas de `Pedido` e lista de `ResultadoRodada` | Não fazemos cópia profunda dos elementos | `String` e `Integer` são classes finais e imutáveis, e o próprio `Pedido` é imutável. `BigDecimal` não é `final` (uma subclasse poderia ser mutável), mas todo `BigDecimal` do `Pedido` é criado pelo sistema ou lido do banco, nunca recebido de fora. Cópia rasa basta; copiar cada elemento só gastaria memória |
+| M8 @maymarquee | `Pedido` (campos de identificação e dinheiro) | Não validamos formato de `id`, comprador ou escala dos valores no construtor | `Pedido` é objeto interno, criado só pelo sistema e pelo repositório. A barricada fica na fronteira (`receberLista`, mercados); validar de novo dentro seria defesa em excesso e duplicaria regras de outras áreas |
+| M8 @maymarquee | `PedidoRepositorioJdbc.carregarItens` | Não removemos o `unmodifiableMap` do M7, que ficou redundante | O `Pedido` já copia e protege, mas o embrulho é O(1) e faz parte da defesa documentada do M7 na seção 4. Remover não traria ganho |
 
 ## 6. Decisões difíceis e divergências do grupo
 
@@ -206,16 +232,19 @@ _Pelo menos duas decisões em que houve discordância, as alternativas e o crit�
 - **M1 @SamuelRicardoDS, onde mora a regra do comprador.** Alternativas: validar dentro de `ListaDeCompras.validada` (M2), junto com SKU e quantidade, ou numa classe própria. Ficou em `IdentificadorDeComprador`, porque o repositório JDBC (M7) já tinha uma cópia da mesma regex para a busca e a limitação registrada pelo M7 pedia unificar. Critério: uma regra, um dono; `CompradorAtaqueTest.sistemaERepositorioConcordamSobreOFormato` impede que as duas pontas voltem a divergir.
 - **M1 @SamuelRicardoDS, escapar ou remover o caractere invisível no log.** Remover deixaria o log "limpo", mas esconderia que o mercado mandou lixo e juntaria "Merc\u200Bado" e "Mercado" no mesmo texto. Escapar como `\uXXXX` mantém o fato visível e numa linha só.
 
-- **M8: `Pedido` como classe final ou como `record`.** Alternativas: (a) `record`, mais curto, mas
+- **M8 @maymarquee: `Pedido` como classe final ou como `record`.** Alternativas: (a) `record`, mais curto, mas
   gera os acessores `id()`, `itens()`... enquanto o contrato exige `getId()`, `getItens()`, o que
   obrigaria a escrever os getters à mão e deixaria dois acessores por campo; (b) classe `final`
   com construtor e getters. Critério: clareza para a defesa e um único jeito de ler cada campo.
   Escolhemos (b).
-- **M8: até onde o M8 extrai classes de `SistemaCompras`.** Alternativas: (a) extrair agora
+- **M8 @maymarquee: até onde o M8 extrai classes de `SistemaCompras`.** Alternativas: (a) extrair agora
   `Comprador`, `Rateio` e `Persistidor`; (b) fazer só a parte dos objetos de resultado e deixar
   cada etapa para o seu dono. Com os PRs do M2 e do M3 abertos no mesmo arquivo e M4/M5/M6 ainda
   sem começar, (a) invadiria áreas e geraria conflito de merge. Critério: cada membro precisa
   defender a própria extração. Escolhemos (b) (`montarPedido` e o diagrama da seção 1).
+  Resultado na entrega: o `Rateio` saiu com o M5, a compra e a persistência viraram métodos
+  próprios com o M6, e o diagrama final da seção 1 mostra cada classe com o seu dono. O preço foi
+  ficar com `ratearItens` e `calcularSubtotais` ainda dentro de `SistemaCompras` (seção 7, M8).
 
 ## 7. Limitações conhecidas
 
@@ -228,7 +257,7 @@ _O que o sistema ainda não protege. Honestidade vale ponto na defesa. Cada inte
 - **M5 @pxarthur:** Primeiro: `BigInteger` evita o overflow de inteiros de largura fixa no rateio, mas não garante recursos ilimitados. Não há limite explícito de magnitude dos valores monetários nessa etapa; valores extremamente grandes podem aumentar o consumo de memória e processamento. A proteção do rateio também não garante que valores arbitrariamente grandes possam ser persistidos no banco. Segundo: a asserção de conservação só é executada com `-ea`; a correção do algoritmo não depende dela. Terceiro: não foi adicionada uma asserção ao construtor de `Pedido` para verificar `total = subtotal + frete`. Na montagem dos pedidos, o total já é calculado diretamente por `subtotal.add(frete)`; verificar a invariante no construtor seria uma defesa adicional a combinar com o M8. Quarto: a equivalência entre a soma dos pedidos e o total da cotação vencedora precisa ser validada após a integração com a RN-05 do M4.
 - **M6:** A persistência é por pedido. Uma falha pode deixar parte dos pedidos gravados após a compra já confirmada. A exceção informa o mercado e o protocolo para reconciliar a compra, e a rodada fica encerrada para evitar uma nova compra com as mesmas listas.
 - **M7:** O rollback cobre `SQLException` e `RuntimeException`, mas não `Error`: se a JVM quebrar no meio da gravação, o `finally` que restaura o autocommit confirma a escrita parcial. Não cobrimos de propósito — o enunciado manda deixar `Error` propagar, e nesse ponto a JVM já está perdida. Segundo: se `setAutoCommit` falhar no `finally` enquanto outra exceção está subindo, a exceção original se perde (semântica do Java); não protegi porque exigiria `addSuppressed` manual num cenário em que a conexão já está inutilizável. Terceiro: a regex da RN-01 está duplicada no repositório e na área do M1, e vale unificar. Quarto: com o autocommit original em `false`, o `commit()` e o `rollback()` de `salvar` atingem também o trabalho pendente do chamador na mesma conexão — o repositório não tem como isolar a própria transação sem uma segunda conexão, que o contrato não oferece; um `Savepoint` resolveria o lado do rollback. Quinto: `salvar` agora lança `PersistenciaException` em vez de engolir a falha (RN-12), então uma falha de banco aborta `fecharRodada` inteira — a RN-10 exige o contrário, e isso depende do M6.
-- **M8:** O `Pedido` não verifica a própria invariante `total = subtotal + frete`. Enquanto o cálculo da rodada usar `double` e arredondar em pontos diferentes (legado, área do M5/RN-07 e RN-09), a soma pode divergir em 1 centavo, e uma asserção quebraria a rodada com `-ea`. Registrei isso para o M5 na #24: a invariante pode entrar quando o rateio estiver em `BigDecimal`. Além disso, o construtor tem 9 parâmetros (*Long Parameter List*): aceitamos o cheiro porque só o sistema e o repositório constroem `Pedido`, e um *Parameter Object* ou *Builder* acrescentaria classes sem ganho real. Terceiro: `SistemaCompras` guarda por referência a lista de mercados recebida no construtor, então um `clear()` ou `add(...)` feito pelo chamador antes de `fecharRodada` muda a rodada. Não copiamos porque não é RN explícita e `List.copyOf` lançaria `NullPointerException` com um mercado nulo, o que muda o caminho do M3 e do M6; fica para combinar com eles. Quarto: `AmbienteDeTesteTest` é rede contra descuido (rodar sem `-ea`, esvaziar o `ContratoApiTest`), não contra má-fé: quem apaga o teste de contrato de propósito também apaga esse.
+- **M8 @maymarquee:** O `Pedido` não verifica a própria invariante `total = subtotal + frete`. Enquanto o cálculo usava `double`, uma asserção quebraria a rodada com `-ea` por 1 centavo, e eu registrei isso para o M5 na #24. Com o rateio em `BigDecimal` (M5, PRs #83 e #84) a soma passou a ser exata, mas a asserção continuou fora: o `Pedido` também é construído pelo `PedidoRepositorioJdbc` com valores lidos do banco, e uma linha alterada no banco viraria `AssertionError` na leitura em vez de dado inconsistente tratável. Na rodada, a garantia vem da construção: `montarPedido` calcula o total como `subtotal.add(frete)`. Segundo: a arquitetura final (seção 1) ainda deixa `ratearItens` e `calcularSubtotais` dentro de `SistemaCompras`, que assim orquestra e também prepara números do fracionamento (*Large Class* residual); a extração não foi feita na reta final para não mexer no código do M5 e do M6 depois de integrado. Terceiro: o construtor tem 9 parâmetros (*Long Parameter List*): aceitamos o cheiro porque só o sistema e o repositório constroem `Pedido`, e um *Parameter Object* ou *Builder* acrescentaria classes sem ganho real. Quarto: `SistemaCompras` guarda por referência a lista de mercados recebida no construtor, então um `clear()` ou `add(...)` feito pelo chamador antes de `fecharRodada` muda a rodada. Não copiamos porque não é RN explícita e `List.copyOf` lançaria `NullPointerException` com um mercado nulo, o que muda o caminho do M3 e do M6; fica para combinar com eles. Quinto: `AmbienteDeTesteTest` é rede contra descuido (rodar sem `-ea`, esvaziar o `ContratoApiTest`), não contra má-fé: quem apaga o teste de contrato de propósito também apaga esse.
 
 ## 8. Quem fez o quê
 
@@ -243,4 +272,4 @@ _Cada integrante preenche a **própria** linha._
 | M5 @pxarthur | Fracionamento e formato do resultado | Trabalhei nas RN-07 e RN-09 pelas quatro frentes (issues #21 a #24, PRs #73, #80, #83 e #84). Caracterização: 8 testes em `FracionamentoCaracterizacaoTest`, `ArredondamentoCaracterizacaoTest` e `TotalLoteCaracterizacaoTest` (`37baaed`, `40ef0a3`). Refatoração: `1f3bb74` (*Extract Method* `montarPedidos`) e `994ae7e` (*Extract Class* `Rateio`), preservando o comportamento legado. TDD em cinco ciclos vermelho→verde: `e4470a3`→`7bb1725`, `3c0a1a7`→`c4077b7`, `0de2356`→`b61a366`, `8aff985`→`35b3b26`, `97c969b`→`f0b3484`, mais três regressões em `f93c08a`. Blindagem: quatro testes de ataque (`9deea45`, `a510422`, `38311ec`), correção com `BigInteger` (`cbb3022`), teste de propriedade com 1.000 cenários (`0ff5fc1`) e asserção de conservação (`ee1ef17`). 22 casos de teste da área: 8 de caracterização, 9 da frente C e 5 da blindagem. A suíte completa passou com 199 testes após a refatoração, 208 após o TDD e 213 após a blindagem, nas respectivas branches. PRs #73 e #80 integrados; #83 e #84 aguardando revisão e integração no momento da redação. |
 | M6 @isaacbatista26 | Compra, fail-over e encerramento | Caracterização (#26, PR #76): compra sem confirmação, falta de cotação, falha de persistência e rodada vazia (`7547aa6`, `4a62528`, `918789e`, `c7de303`). Refatoração (#27, PR #78): extrações de compra e persistência e exceção interna para protocolo ausente (`1d844c7`, `7e331f2`, `b51b7b4`). TDD (#28, PR #81): `CompraComFailoverTest` e `EncerramentoDaRodadaTest`, com os ciclos da seção 3. Blindagem (#29, PR #82): propagação de `Error` (`0a92fca`), protocolo em branco (`8b15161`), duas falhas em três pedidos (`ac8a961`) e mensagem de persistência em uma linha com `LogSeguro` (`f5be2f6`). Integração do `Rateio` do PR #80: 199 testes na refatoração (`68a0bcf`), 209 no TDD (`8e91565`) e 213 com a blindagem combinada ao TDD. |
 | M7 @gbevi | Persistência JDBC e SQL seguro | Reescrevi `PedidoRepositorioJdbc` pelas 4 frentes (issues #31 a #34, PRs #46 a #49). Caracterização: `ConexaoEspia`, dublê de `Connection` por `java.lang.reflect.Proxy` que conta recursos abertos × fechados e injeta `SQLException` no n-ésimo `executeUpdate`, e `PedidoJdbcFixture` (H2 em memória isolado por teste). Refatoração: `d23fb7b`, `85aaa97`, `ef7b0d7`. TDD de RN-11 e RN-12 em 4 ciclos vermelho→verde: `6b3edff`→`e860120`, `94a314c`→`e1bf334`, `9211290`→`18801e0`, `f03ab77`→`ac131fa`. Blindagem: `d617289`→`92dd26f`, 13 testes de ataque. 33 testes no total. |
-| M8 | Infra, dublês e imutabilidade | Frente A (#36, PR #53): build no Windows (`32546f3`) e dublês do grupo: `MercadoFake` (`78ad970`, mercado configurável e hostil), `RepositorioEmMemoria` (`db4ee38`, falha injetável por comprador), `CapturaDeLog` (`5a4a189`, log no logger raiz), cada um com teste próprio. Frente B (#37, PR #61): `Pedido` e `ResultadoRodada` imutáveis por construtor (`2291408`, `ba01082`), `montarPedido` (`a183afe`), campos de `SistemaCompras` encapsulados e contador morto removido (`fa66bbd`), diagrama da seção 1 (`bd7308c`, restrito ao que está na `main` em `20d7977`). Frente C (#38, PR #62): RN-12 em 3 ciclos `f856aa9`→`100ce29`, `3d14b7d`→`3ae3d2e`, `81c1b3c`→`4ab9290`. Frente D (#39, PR #63): `List.copyOf` no resultado (`5984090`→`b2384af`), pré-condição dos mapas (`99ab9a2`→`cacceca`), ataques às visões das coleções e `AmbienteDeTesteTest` (`-ea` e `ContratoApiTest`, que precisa ter método com `@Test`: `24abb0c`). |
+| M8 @maymarquee | Infra, dublês e imutabilidade | Frente A (#36, PR #53): build no Windows (`32546f3`) e dublês do grupo: `MercadoFake` (`78ad970`, mercado configurável e hostil), `RepositorioEmMemoria` (`db4ee38`, falha injetável por comprador), `CapturaDeLog` (`5a4a189`, log no logger raiz), cada um com teste próprio. Frente B (#37, PR #61): `Pedido` e `ResultadoRodada` imutáveis por construtor (`2291408`, `ba01082`), `montarPedido` (`a183afe`), campos de `SistemaCompras` encapsulados e contador morto removido (`fa66bbd`), diagrama da seção 1 (`bd7308c`, restrito ao que está na `main` em `20d7977`). Frente C (#38, PR #62): RN-12 em 3 ciclos `f856aa9`→`100ce29`, `3d14b7d`→`3ae3d2e`, `81c1b3c`→`4ab9290`. Frente D (#39, PR #63): `List.copyOf` no resultado (`5984090`→`b2384af`), pré-condição dos mapas (`99ab9a2`→`cacceca`), ataques às visões das coleções e `AmbienteDeTesteTest` (`-ea` e `ContratoApiTest`, que precisa ter método com `@Test`: `24abb0c`). |
