@@ -14,11 +14,9 @@ import org.junit.Test;
 /**
  * Caracterização do cálculo do total no legado (issue #16).
  *
- * <p>Os testes de cotação ainda registram a precisão do double
- * e serão atualizados na implementação da RN-05 (issue #18).
- *
- * <p>As expectativas referentes ao fracionamento dos pedidos
- * foram atualizadas conforme RN-07 (issue #23).
+ * <p>As expectativas da caracterização foram atualizadas para as regressões
+ * de precisão decimal e arredondamento HALF_EVEN da RN-05 (issue #18).
+ * O fracionamento conserva os centavos conforme RN-07 (issue #23).
  */
 public class TotalCaracterizacaoTest {
 
@@ -38,21 +36,20 @@ public class TotalCaracterizacaoTest {
     }
 
     @Test
-    public void totalDaCotacaoPreservaErroDePrecisaoDoDouble() {
-        // Usa dez centavos para expor a perda de precisão do double.
+    public void totalDaCotacaoPreservaPrecisaoDecimal() {
+        // Usa dez centavos para verificar a precisão decimal do cálculo.
         mercado.preco("LEI-0001", "0.10");
 
         // Consulta o preço total de três unidades.
         Optional<Cotacao> cotacao = new Cotador().cotar(mercado, Map.of("LEI-0001", 3));
 
-        // Confirma que a cotação foi aceita e registra o valor exato do legado.
+        // Confirma a cotação e seu total monetário com duas casas decimais.
         assertTrue(cotacao.isPresent());
-        // O delta zero exige igualdade exata com o resultado esperado.
-        assertEquals(0.30000000000000004, cotacao.get().total(), 0.0);
+        assertEquals(new BigDecimal("0.30"), cotacao.get().total());
     }
 
     @Test
-    public void cotacaoSomaLinhasSemArredondar() {
+    public void cotacaoSomaLinhasArredondadas() {
         // Configura dois produtos que precisam de arredondamento.
         mercado.preco("LEI-0001", "0.125")
                 .preco("CAF-0002", "0.125");
@@ -62,8 +59,8 @@ public class TotalCaracterizacaoTest {
         Optional<Cotacao> cotacao = new Cotador().cotar(mercado, itens);
 
         assertTrue(cotacao.isPresent());
-        // Na cotação, o legado soma 0.125 + 0.125 diretamente.
-        assertEquals(0.25, cotacao.get().total(), 0.0);
+        // Cada linha de 0.125 vira 0.12 antes da soma.
+        assertEquals(new BigDecimal("0.24"), cotacao.get().total());
     }
 
     @Test
@@ -77,7 +74,7 @@ public class TotalCaracterizacaoTest {
         sistema.receberLista("ana", itens);
         ResultadoRodada resultado = sistema.fecharRodada();
 
-        // RN-07: cada linha é arredondada com HALF_EVEN antes do rateio.
+        // O total da rodada vem das linhas arredondadas da cotação.
         assertEquals(new BigDecimal("0.24"), resultado.getTotalLote());
     }
 }

@@ -1,6 +1,7 @@
 package supercompras;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 import java.util.logging.Logger;
 
@@ -15,7 +16,7 @@ public class SistemaCompras {
 
     private static final Logger LOGGER = Logger.getLogger(SistemaCompras.class.getName());
 
-    private static final double LIMITE_INICIAL_TOTAL_COTACAO = 999999999;
+    private static final BigDecimal LIMITE_INICIAL_TOTAL_COTACAO = new BigDecimal("999999999");
 
     private static final String SEGUNDA_LISTA = "lista de compras rejeitada: o comprador já enviou uma lista nesta rodada";
 
@@ -74,9 +75,11 @@ public class SistemaCompras {
         }
 
         BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
+        BigDecimal totalLote = melhorCotacao.total().add(freteLote)
+                .setScale(2, RoundingMode.HALF_EVEN);
 
         ResultadoRodada r = montarPedidos(
-                nomeVencedor, protocolo, melhorPrecos, freteLote);
+                nomeVencedor, protocolo, melhorPrecos, freteLote, totalLote);
 
         listas.clear();
         return r;
@@ -84,10 +87,10 @@ public class SistemaCompras {
 
     private Cotacao getMelhorCotacao(List<Cotacao> cotacoes) {
         Cotacao melhorCotacao = null;
-        double melhorTotal = LIMITE_INICIAL_TOTAL_COTACAO;
+        BigDecimal melhorTotal = LIMITE_INICIAL_TOTAL_COTACAO;
         for (Cotacao cotacao : cotacoes) {
             // frete a gente soma depois
-            if (cotacao.total() < melhorTotal) {
+            if (cotacao.total().compareTo(melhorTotal) < 0) {
                 melhorTotal = cotacao.total();
                 melhorCotacao = cotacao;
             }
@@ -157,9 +160,9 @@ public class SistemaCompras {
             String nomeVencedor,
             String protocolo,
             Map<String, BigDecimal> melhorPrecos,
-            BigDecimal freteLote) {
+            BigDecimal freteLote,
+            BigDecimal totalLote) {
 
-        BigDecimal totalLote = new BigDecimal("0.00");
         List<Pedido> pedidos = new ArrayList<>();
 
         if (listas.isEmpty()) {
@@ -192,14 +195,12 @@ public class SistemaCompras {
                     subtotais.get(comprador),
                     fretes.get(comprador));
 
-            totalLote = totalLote.add(p.getTotal());
 
             pedidos.add(p);
             repo.salvar(p);
         }
 
-        return new ResultadoRodada(
-                nomeVencedor, protocolo, totalLote, pedidos);
+        return new ResultadoRodada(nomeVencedor, protocolo, totalLote, pedidos);
     }
 
     private Pedido montarPedido(
