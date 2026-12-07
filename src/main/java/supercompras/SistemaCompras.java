@@ -56,48 +56,54 @@ public class SistemaCompras {
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
+        if (listas.isEmpty()) {
+            throw new IllegalStateException("Não há listas de compras pendentes");
+        }
         Map<String, Integer> lote = agruparLote().itens();
 
         // pede cotacao pra todo mundo
         Cotador cotador = new Cotador();
         List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
-        CompraDaRodada compra = comprarComFailover(cotacoes, lote);
-        ResultadoRodada resultado = persistirPedidos(compra);
-        listas.clear();
-        return resultado;
+        if (cotacoes.isEmpty()) {
+            throw new SemCotacaoValidaException("Nenhum mercado apresentou uma cotação válida");
+        }
+        List<Cotacao> cotacoesOrdenadas = ordenarCotacoes(cotacoes);
+        CompraDaRodada compra = comprarComFailover(cotacoesOrdenadas, lote);
+        try {
+            return persistirPedidos(compra);
+        } finally {
+            listas.clear();
+        }
     }
 
-    private Cotacao getMelhorCotacao(List<Cotacao> cotacoes) {
-        Cotacao melhorCotacao = null;
-        for (Cotacao cotacao : cotacoes) {
-            if (melhorCotacao == null || ORDEM_DAS_COTACOES.compare(cotacao, melhorCotacao) < 0) {
-                melhorCotacao = cotacao;
+    private static List<Cotacao> ordenarCotacoes(List<Cotacao> cotacoes) {
+        return cotacoes.stream().sorted(ORDEM_DAS_COTACOES).toList();
+    }
+
+    private CompraDaRodada comprarComFailover(List<Cotacao> cotacoesOrdenadas, Map<String, Integer> lote) {
+        Set<Mercado> mercadosTentados = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Cotacao cotacao : cotacoesOrdenadas) {
+            if (!mercadosTentados.add(cotacao.mercado())) {
+                continue;
+            }
+            try {
+                return tentarCompra(cotacao, lote);
+            } catch (MercadoIndisponivelException | RuntimeException e) {
+                e.printStackTrace();
+            } catch (ProtocoloAusenteException e) {
+                // Sem confirmação, segue para a próxima cotação.
             }
         }
-        return melhorCotacao;
+        throw new CompraNaoRealizadaException("Nenhum mercado confirmou a compra");
     }
 
-    // Nesta etapa, a compra ainda tenta apenas a melhor cotação.
-    private CompraDaRodada comprarComFailover(List<Cotacao> cotacoes, Map<String, Integer> lote) {
-        Cotacao melhorCotacao = getMelhorCotacao(cotacoes);
-        Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
-        Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
-        try {
-            String protocolo = exigirProtocolo(vencedor.comprar(lote, melhorPrecos));
-            return new CompraDaRodada(melhorCotacao, protocolo);
-        } catch (ProtocoloAusenteException e) {
-            // O legado segue com protocolo nulo e sem registrar esse retorno.
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        return new CompraDaRodada(melhorCotacao, null);
-    }
-
-    private static String exigirProtocolo(String protocolo) throws ProtocoloAusenteException {
-        if (protocolo == null) {
+    private static CompraDaRodada tentarCompra(Cotacao cotacao, Map<String, Integer> lote)
+            throws MercadoIndisponivelException, ProtocoloAusenteException {
+        String protocolo = cotacao.mercado().comprar(lote, cotacao.precosUnitarios());
+        if (protocolo == null || protocolo.isBlank()) {
             throw new ProtocoloAusenteException();
         }
-        return protocolo;
+        return new CompraDaRodada(cotacao, protocolo);
     }
 
     private static final class ProtocoloAusenteException extends Exception {}
@@ -163,28 +169,20 @@ public class SistemaCompras {
     }
 
     private ResultadoRodada persistirPedidos(CompraDaRodada compra) {
-        Cotacao melhorCotacao = compra.cotacao();
-        String nomeVencedor = melhorCotacao != null ? melhorCotacao.nome() : null;
-        Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
+        Cotacao cotacao = compra.cotacao();
+        String nomeVencedor = cotacao.nome();
         String protocolo = compra.protocolo();
-        BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
-        BigDecimal totalLote = melhorCotacao.total();
-
         List<Pedido> pedidos = new ArrayList<>();
-
-        if (listas.isEmpty()) {
-            return new ResultadoRodada(
-                    nomeVencedor, protocolo, totalLote, pedidos);
-        }
+        PersistenciaException falhaNaPersistencia = null;
 
         Map<String, Map<String, BigDecimal>> valoresPorComprador =
-                ratearItens(melhorPrecos);
+                ratearItens(cotacao.precosUnitarios());
 
         Map<String, BigDecimal> subtotais =
                 calcularSubtotais(valoresPorComprador);
 
         Map<String, BigDecimal> fretes =
-                Rateio.ratearFrete(freteLote, subtotais);
+                Rateio.ratearFrete(cotacao.frete(), subtotais);
 
         List<ListaDeCompras> listasOrdenadas = new ArrayList<>(listas.values());
 
@@ -204,10 +202,24 @@ public class SistemaCompras {
 
 
             pedidos.add(p);
-            repo.salvar(p);
+            try {
+                repo.salvar(p);
+            } catch (RuntimeException falha) {
+                if (falhaNaPersistencia == null) {
+                    falhaNaPersistencia = new PersistenciaException(
+                            "Falha ao salvar pedidos do mercado %s com protocolo %s"
+                                    .formatted(nomeVencedor, protocolo),
+                            falha);
+                } else {
+                    falhaNaPersistencia.addSuppressed(falha);
+                }
+            }
+        }
+        if (falhaNaPersistencia != null) {
+            throw falhaNaPersistencia;
         }
 
-        return new ResultadoRodada(nomeVencedor, protocolo, totalLote, pedidos);
+        return new ResultadoRodada(nomeVencedor, protocolo, cotacao.total(), pedidos);
     }
 
     private Pedido montarPedido(
