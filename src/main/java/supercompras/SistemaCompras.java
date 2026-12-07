@@ -61,28 +61,10 @@ public class SistemaCompras {
         // pede cotacao pra todo mundo
         Cotador cotador = new Cotador();
         List<Cotacao> cotacoes = cotador.cotarTodos(mercados, lote);
-        Cotacao melhorCotacao = getMelhorCotacao(cotacoes);
-
-        Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
-        String nomeVencedor = melhorCotacao != null ? melhorCotacao.nome() : null;
-        Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
-
-        // compra
-        String protocolo = null;
-        try {
-            protocolo = vencedor.comprar(lote, melhorPrecos);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
-        BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
-        BigDecimal totalLote = melhorCotacao.total();
-
-        ResultadoRodada r = montarPedidos(
-                nomeVencedor, protocolo, melhorPrecos, freteLote, totalLote);
-
+        CompraDaRodada compra = comprarComFailover(cotacoes, lote);
+        ResultadoRodada resultado = persistirPedidos(compra);
         listas.clear();
-        return r;
+        return resultado;
     }
 
     private Cotacao getMelhorCotacao(List<Cotacao> cotacoes) {
@@ -94,6 +76,33 @@ public class SistemaCompras {
         }
         return melhorCotacao;
     }
+
+    // Nesta etapa, a compra ainda tenta apenas a melhor cotação.
+    private CompraDaRodada comprarComFailover(List<Cotacao> cotacoes, Map<String, Integer> lote) {
+        Cotacao melhorCotacao = getMelhorCotacao(cotacoes);
+        Mercado vencedor = melhorCotacao != null ? melhorCotacao.mercado() : null;
+        Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
+        try {
+            String protocolo = exigirProtocolo(vencedor.comprar(lote, melhorPrecos));
+            return new CompraDaRodada(melhorCotacao, protocolo);
+        } catch (ProtocoloAusenteException e) {
+            // O legado segue com protocolo nulo e sem registrar esse retorno.
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return new CompraDaRodada(melhorCotacao, null);
+    }
+
+    private static String exigirProtocolo(String protocolo) throws ProtocoloAusenteException {
+        if (protocolo == null) {
+            throw new ProtocoloAusenteException();
+        }
+        return protocolo;
+    }
+
+    private static final class ProtocoloAusenteException extends Exception {}
+
+    private record CompraDaRodada(Cotacao cotacao, String protocolo) {}
 
     private Map<String, Map<String, BigDecimal>> ratearItens(
             Map<String, BigDecimal> precos) {
@@ -153,12 +162,13 @@ public class SistemaCompras {
         return subtotais;
     }
 
-    private ResultadoRodada montarPedidos(
-            String nomeVencedor,
-            String protocolo,
-            Map<String, BigDecimal> melhorPrecos,
-            BigDecimal freteLote,
-            BigDecimal totalLote) {
+    private ResultadoRodada persistirPedidos(CompraDaRodada compra) {
+        Cotacao melhorCotacao = compra.cotacao();
+        String nomeVencedor = melhorCotacao != null ? melhorCotacao.nome() : null;
+        Map<String, BigDecimal> melhorPrecos = melhorCotacao != null ? melhorCotacao.precosUnitarios() : null;
+        String protocolo = compra.protocolo();
+        BigDecimal freteLote = melhorCotacao != null ? melhorCotacao.frete() : null;
+        BigDecimal totalLote = melhorCotacao.total();
 
         List<Pedido> pedidos = new ArrayList<>();
 
