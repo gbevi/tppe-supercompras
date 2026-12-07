@@ -115,7 +115,7 @@ public class SistemaCompras {
     private record CompraDaRodada(Cotacao cotacao, String protocolo) {}
 
     private Map<String, Map<String, BigDecimal>> ratearItens(
-            Map<String, BigDecimal> precos) {
+            Map<String, BigDecimal> linhasDoLote) {
 
         Map<String, Map<String, Long>> quantidadesPorSku =
                 new HashMap<>();
@@ -141,7 +141,7 @@ public class SistemaCompras {
             String sku = entrada.getKey();
 
             Map<String, BigDecimal> parcelas = Rateio.ratearSku(
-                    precos.get(sku),
+                    linhasDoLote.get(sku),
                     entrada.getValue());
 
             for (var parcela : parcelas.entrySet()) {
@@ -180,7 +180,7 @@ public class SistemaCompras {
         PersistenciaException falhaNaPersistencia = null;
 
         Map<String, Map<String, BigDecimal>> valoresPorComprador =
-                ratearItens(cotacao.precosUnitarios());
+                ratearItens(cotacao.linhasDoLote());
 
         Map<String, BigDecimal> subtotais =
                 calcularSubtotais(valoresPorComprador);

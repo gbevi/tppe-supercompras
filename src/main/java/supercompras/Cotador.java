@@ -17,6 +17,7 @@ final class Cotador {
 
     private static final Logger LOGGER = Logger.getLogger(Cotador.class.getName());
     private static final BigDecimal PRECO_MINIMO = new BigDecimal("0.01");
+    private static final int CASAS_DE_CENTAVOS = 2;
 
     List<Cotacao> cotarTodos(List<Mercado> mercados, Map<String, Integer> lote) {
         List<Cotacao> cotacoes = new ArrayList<>();
@@ -77,29 +78,48 @@ final class Cotador {
             registrarDesqualificacao(nome, "frete nulo ou negativo");
             return Optional.empty();
         }
-        BigDecimal totalVenda = calcularTotalVenda(precosDoLote, lote, frete);
-        return Optional.of(new Cotacao(mercado, nome, precosDoLote, frete, totalVenda));
+        Map<String, BigDecimal> linhasDoLote = calcularLinhasDoLote(precosDoLote, lote);
+        BigDecimal freteDoLote = arredondar(frete);
+        BigDecimal totalVenda = calcularTotalVenda(linhasDoLote, freteDoLote);
+        return Optional.of(
+                new Cotacao(mercado, nome, precosDoLote, linhasDoLote, freteDoLote, totalVenda));
+    }
+
+    private Map<String, BigDecimal> calcularLinhasDoLote(
+            Map<String, BigDecimal> precosDoLote,
+            Map<String, Integer> lote) {
+        Map<String, BigDecimal> linhasDoLote = new LinkedHashMap<>();
+        for (Map.Entry<String, Integer> item : lote.entrySet()) {
+            BigDecimal precoUnitario = precosDoLote.get(item.getKey());
+            BigDecimal valorDaLinha =
+                    arredondar(precoUnitario.multiply(BigDecimal.valueOf(item.getValue())));
+
+            assert valorDaLinha.scale() == CASAS_DE_CENTAVOS : "linha do lote deve ter escala 2";
+            assert valorDaLinha.signum() >= 0 : "linha do lote não pode ser negativa";
+
+            linhasDoLote.put(item.getKey(), valorDaLinha);
+        }
+        return Collections.unmodifiableMap(linhasDoLote);
     }
 
     private BigDecimal calcularTotalVenda(
-            Map<String, BigDecimal> precosDoLote,
-            Map<String, Integer> lote,
-            BigDecimal frete) {
+            Map<String, BigDecimal> linhasDoLote,
+            BigDecimal freteDoLote) {
         BigDecimal totalItens = new BigDecimal("0.00");
-        for (String sku : lote.keySet()) {
-            BigDecimal precoUnitario = precosDoLote.get(sku);
-            int quantidade = lote.get(sku);
-            BigDecimal valorDaLinha = precoUnitario.multiply(BigDecimal.valueOf(quantidade))
-                    .setScale(2, RoundingMode.HALF_EVEN);
+        for (BigDecimal valorDaLinha : linhasDoLote.values()) {
             totalItens = totalItens.add(valorDaLinha);
         }
-        BigDecimal totalVenda = totalItens.add(frete.setScale(2, RoundingMode.HALF_EVEN));
+        BigDecimal totalVenda = totalItens.add(freteDoLote);
 
         // Confere o resultado do cálculo interno, após a validação dos dados externos.
-        assert totalVenda.scale() == 2 : "total da cotação deve ter escala 2";
+        assert totalVenda.scale() == CASAS_DE_CENTAVOS : "total da cotação deve ter escala 2";
         assert totalVenda.signum() >= 0 : "total da cotação não pode ser negativo";
 
         return totalVenda;
+    }
+
+    private static BigDecimal arredondar(BigDecimal valor) {
+        return valor.setScale(CASAS_DE_CENTAVOS, RoundingMode.HALF_EVEN);
     }
 
     private void registrarDesqualificacao(String nome, String motivo) {

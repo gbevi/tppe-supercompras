@@ -2,56 +2,34 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.Map;
 
 final class Rateio {
 
+    private static final int CASAS_DE_CENTAVOS = 2;
+
     private Rateio() {
     }
 
     static Map<String, BigDecimal> ratearSku(
-            BigDecimal precoUnitario,
+            BigDecimal valorDaLinha,
             Map<String, Long> quantidades) {
-
-        BigInteger quantidadeTotal = BigInteger.ZERO;
 
         Map<String, BigInteger> pesos = new HashMap<>();
 
         for (var entrada : quantidades.entrySet()) {
-            BigInteger quantidade =
-                    BigInteger.valueOf(entrada.getValue());
-
-            quantidadeTotal = quantidadeTotal.add(quantidade);
-
-            pesos.put(entrada.getKey(), quantidade);
+            pesos.put(
+                    entrada.getKey(),
+                    BigInteger.valueOf(entrada.getValue()));
         }
 
-        BigDecimal valorLinha = precoUnitario
-                .multiply(new BigDecimal(quantidadeTotal))
-                .setScale(2, RoundingMode.HALF_EVEN);
-
-        BigInteger totalCentavos = valorLinha
-                .movePointRight(2)
-                .toBigIntegerExact();
-
-        Map<String, BigInteger> parcelas =
-                RateioMaiorResto.ratear(totalCentavos, pesos);
-
-        Map<String, BigDecimal> valores = new HashMap<>();
-
-        for (var parcela : parcelas.entrySet()) {
-            valores.put(
-                    parcela.getKey(),
-                    new BigDecimal(parcela.getValue(), 2));
-        }
-
-        return valores;
+        return emReais(
+                RateioMaiorResto.ratear(emCentavos(valorDaLinha), pesos));
     }
 
     static Map<String, BigDecimal> ratearFrete(
-            BigDecimal freteLote,
+            BigDecimal freteDoLote,
             Map<String, BigDecimal> subtotais) {
 
         Map<String, BigInteger> pesos = new HashMap<>();
@@ -59,25 +37,31 @@ final class Rateio {
         for (var entrada : subtotais.entrySet()) {
             pesos.put(
                     entrada.getKey(),
-                    entrada.getValue()
-                            .movePointRight(2)
-                            .toBigIntegerExact());
+                    emCentavos(entrada.getValue()));
         }
 
-        BigInteger totalCentavos = freteLote
-                .setScale(2, RoundingMode.HALF_EVEN)
-                .movePointRight(2)
-                .toBigIntegerExact();
+        return emReais(
+                RateioMaiorResto.ratear(emCentavos(freteDoLote), pesos));
+    }
 
-        Map<String, BigInteger> parcelas =
-                RateioMaiorResto.ratear(totalCentavos, pesos);
+    private static BigInteger emCentavos(BigDecimal valorEmReais) {
+        assert valorEmReais.scale() == CASAS_DE_CENTAVOS
+                : "valor monetário deve chegar ao rateio já arredondado pelo Cotador (RN-05)";
+
+        return valorEmReais
+                .movePointRight(CASAS_DE_CENTAVOS)
+                .toBigIntegerExact();
+    }
+
+    private static Map<String, BigDecimal> emReais(
+            Map<String, BigInteger> parcelasEmCentavos) {
 
         Map<String, BigDecimal> valores = new HashMap<>();
 
-        for (var parcela : parcelas.entrySet()) {
+        for (var parcela : parcelasEmCentavos.entrySet()) {
             valores.put(
                     parcela.getKey(),
-                    new BigDecimal(parcela.getValue(), 2));
+                    new BigDecimal(parcela.getValue(), CASAS_DE_CENTAVOS));
         }
 
         return valores;

@@ -47,6 +47,9 @@ final class RateioMaiorResto {
             somaPesos = somaPesos.add(peso);
         }
 
+        assert somaPesos.signum() > 0
+                : "a soma dos pesos do rateio deve ser positiva";
+
         Map<String, BigInteger> parcelas = new HashMap<>();
         Map<String, BigInteger> restos = new HashMap<>();
 
