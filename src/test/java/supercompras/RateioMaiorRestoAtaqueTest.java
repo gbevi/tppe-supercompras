@@ -6,6 +6,8 @@ import java.util.Map;
 
 import org.junit.Test;
 
+import java.math.BigDecimal;
+
 public class RateioMaiorRestoAtaqueTest {
 
     @Test
@@ -47,6 +49,49 @@ public class RateioMaiorRestoAtaqueTest {
                 Map.of(
                         "ana", 1L,
                         "bia", 0L),
+                resultado);
+    }
+
+    @Test
+    public void rateiaSkuComValorSuperiorAoLimiteDeLong() {
+        // Arrange
+        BigDecimal precoUnitario =
+                new BigDecimal("100000000000000000.00");
+
+        Map<String, Long> quantidades = Map.of(
+                "ana", 1L,
+                "bia", 1L);
+
+        // Act
+        Map<String, BigDecimal> resultado =
+                Rateio.ratearSku(precoUnitario, quantidades);
+
+        // Assert
+        assertEquals(
+                Map.of(
+                        "ana", precoUnitario,
+                        "bia", precoUnitario),
+                resultado);
+    }
+
+    @Test
+    public void rateiaFreteComSubtotaisSuperioresAoLimiteDeLong() {
+        // Arrange
+        BigDecimal frete = new BigDecimal("10.00");
+
+        Map<String, BigDecimal> subtotais = Map.of(
+                "ana", new BigDecimal("100000000000000000.00"),
+                "bia", new BigDecimal("300000000000000000.00"));
+
+        // Act
+        Map<String, BigDecimal> resultado =
+                Rateio.ratearFrete(frete, subtotais);
+
+        // Assert
+        assertEquals(
+                Map.of(
+                        "ana", new BigDecimal("2.50"),
+                        "bia", new BigDecimal("7.50")),
                 resultado);
     }
 }
