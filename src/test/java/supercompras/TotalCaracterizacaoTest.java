@@ -14,8 +14,11 @@ import org.junit.Test;
 /**
  * Caracterização do cálculo do total no legado (issue #16).
  *
- * <p>Registra a precisão do double e os arredondamentos atuais. As expectativas
- * serão atualizadas conforme RN-05 for corrigida na frente C (issue #18).
+ * <p>Os testes de cotação ainda registram a precisão do double
+ * e serão atualizados na implementação da RN-05 (issue #18).
+ *
+ * <p>As expectativas referentes ao fracionamento dos pedidos
+ * foram atualizadas conforme RN-07 (issue #23).
  */
 public class TotalCaracterizacaoTest {
 

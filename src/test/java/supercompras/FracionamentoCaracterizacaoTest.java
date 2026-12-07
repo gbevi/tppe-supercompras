@@ -9,8 +9,11 @@ import java.util.Map;
 import org.junit.Test;
 
 /**
- * Testes de caracterização do comportamento legado
- * no fracionamento dos pedidos (RN-07 e RN-09).
+ * Testes originalmente criados para caracterizar o comportamento legado
+ * do fracionamento dos pedidos (issue #21).
+ *
+ * Atualizados na issue #23 para verificar a conformidade
+ * com as regras RN-07 e RN-09.
  */
 public class FracionamentoCaracterizacaoTest {
 

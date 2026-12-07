@@ -18,14 +18,13 @@ import org.junit.Before;
 import org.junit.Test;
 
 /**
- * Caracterização do legado: registra o que {@code fecharRodada} devolve HOJE, lido só pelos
- * getters do contrato. É a rede de segurança da refatoração de {@link Pedido} e
- * {@link ResultadoRodada} (issue #37): os construtores podem substituir setters e campos
- * públicos, e estes testes continuam verdes.
+ * Testes originalmente criados para caracterizar o resultado da rodada
+ * e proteger a refatoração de {@link Pedido} e
+ * {@link ResultadoRodada} (issue #37).
  *
- * <p>Os valores com escala 1 ({@code 17.5} em vez de {@code 17.50}) e o frete dividido em partes
- * iguais são defeitos do legado (RN-05, RN-07, RN-09): estes testes serão invertidos por quem
- * implementar essas regras, nas issues #18 (RN-05) e #23 (RN-07 e RN-09).
+ * <p>As expectativas monetárias foram atualizadas na issue #23
+ * para refletir o frete proporcional (RN-07) e os valores
+ * com escala de duas casas decimais (RN-09).
  *
  * <p>{@link #cadaPedidoDevolvidoEhOMesmoObjetoEntregueAoRepositorio} fixa a identidade do
  * objeto, não uma regra: se a persistência (M6) passar a salvar outra instância do pedido, ele
