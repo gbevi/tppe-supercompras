@@ -92,6 +92,25 @@ public class DinheiroAtaqueTest {
                 mercado.precosRecebidosNaCompra().get("LEI-0001"));
     }
 
+    @Test
+    public void precisaoDecimalImpedeEmpateFalsoNaEscolhaDoVencedor() {
+        MercadoFake mercadoA = new MercadoFake("A")
+                .preco("LEI-0001", "0.12500000000000000001").frete("0.00");
+        MercadoFake mercadoZ = new MercadoFake("Z")
+                .preco("LEI-0001", "0.12499999999999999999").frete("0.00");
+        sistema = new SistemaCompras(List.of(mercadoA, mercadoZ), repositorio);
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        // Os preços viram 0.13 e 0.12; usar double criaria um empate em 0.125.
+        assertEquals("Z", resultado.getMercadoVencedor());
+        assertEquals(new BigDecimal("0.12"), resultado.getTotalLote());
+        conferirPedido(resultado.getPedidos().get(0), "ana", "0.12", "0.00", "0.12");
+        assertEquals(0, mercadoA.chamadasComprar());
+        assertEquals(1, mercadoZ.chamadasComprar());
+    }
+
     private static void conferirPedido(Pedido pedido, String comprador,
             String subtotal, String frete, String total) {
         assertEquals(comprador, pedido.getCompradorId());
