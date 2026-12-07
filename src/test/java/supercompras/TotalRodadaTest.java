@@ -41,4 +41,20 @@ public class TotalRodadaTest {
         assertEquals(new BigDecimal("0.12"), resultado.getTotalLote());
 
     }
+
+    @Test
+    public void somaLinhasArredondadasIndividualmente() {
+        // Configura dois produtos diferentes com preço fracionário.
+        mercadoA.preco("LEI-0001", "0.125")
+                .preco("CAF-0002", "0.125");
+
+        sistema.receberLista("ana", Map.of(
+                "LEI-0001", 1,
+                "CAF-0002", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        // Soma os resultados de cada linha arredondada.
+        assertEquals(new BigDecimal("0.24"), resultado.getTotalLote());
+    }
 }
