@@ -16,6 +16,8 @@
 | Philipe Barbosa de Morais | 211062830 |
 | Samuel Ricardo Dias da Silva | 211031495 |
 
+Vídeo de Apresentação do Trabalho: [Vídeo](https://youtu.be/7VgtLzNUazM).
+
 A divisão de áreas por integrante está em [CONTRIBUTING.md](CONTRIBUTING.md) e o
 registro das refatorações e defesas em [RELATORIO.md](RELATORIO.md).
 
